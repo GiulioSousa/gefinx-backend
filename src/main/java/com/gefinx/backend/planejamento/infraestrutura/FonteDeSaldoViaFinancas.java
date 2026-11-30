@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -118,6 +119,20 @@ public class FonteDeSaldoViaFinancas implements FonteDeSaldo {
             )));
         } while (numero < pagina.totalPaginas());
         return lancamentos;
+    }
+
+    /**
+     * Pelo nome que o próprio finanças dá a ela ao criá-la sob demanda. Aqui comparar pelo nome
+     * não é o problema que a regra 4 da Etapa 25 recusou: o nome não é livre, é o de finanças, e
+     * renomear a categoria à mão já faria finanças criar outra na abertura seguinte.
+     */
+    @Override
+    public Optional<Long> categoriaDeAbertura(Long usuarioId) {
+        return categoriaService.listar(usuarioId).stream()
+            .filter(categoria -> categoria.getTipo() == TipoTransacao.RECEITA)
+            .filter(categoria -> categoria.getNome().equals(ContaService.CATEGORIA_ABERTURA))
+            .map(Categoria::getId)
+            .findFirst();
     }
 
     /** Os nomes saem das listas do usuário, como na listagem de transações: uma consulta por tipo, e não uma por linha. */

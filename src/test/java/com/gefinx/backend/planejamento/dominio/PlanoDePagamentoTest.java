@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Set;
 
@@ -319,6 +320,40 @@ class PlanoDePagamentoTest {
         assertThat(plano.metaDiaria()).isEqualByComparingTo("0");
         assertThat(plano.custoDiario()).isNull();
         assertThat(plano.prazoDecisivo()).isNull();
+    }
+
+    @Test
+    void oDizimoDisputaOSaldoPeloPrazoComORestante() {
+        // Dízimo de setembro: 10% de 3.000, com 100 pagos — restante 200, vence 30/09.
+        DizimoDoMes setembro = DizimoDoMes.calcular(YearMonth.of(2026, 9), new BigDecimal("3000.00"),
+            BigDecimal.ZERO, List.of(new PagamentoLancado(9L, new BigDecimal("100.00"), SABADO, "Banco", "Dízimo")));
+
+        PlanoDePagamento plano = PlanoDePagamento.calcular(
+            SABADO, new BigDecimal("1000.00"), new BigDecimal("1000.00"), BigDecimal.ZERO, null,
+            List.of(ALUGUEL), List.of(setembro), CalendarioDeTrabalho.SEGUNDA_A_SABADO
+        );
+
+        assertThat(plano.itens()).extracting(item -> item.despesa().getDescricao())
+            .containsExactly("Dízimo de setembro/2026", "Aluguel");
+        assertThat(plano.itens().get(0).despesa().getValor()).isEqualByComparingTo("200.00");
+        assertThat(plano.itens().get(0).situacao()).isEqualTo(SituacaoDaDespesa.COBERTA);
+        assertThat(plano.itens().get(1).acumulado()).isEqualByComparingTo("1700.00");
+        assertThat(plano.dizimos()).containsExactly(setembro);
+    }
+
+    @Test
+    void oDizimoQuitadoNaoEntraNosItensMasFicaNoDetalhe() {
+        DizimoDoMes quitado = DizimoDoMes.calcular(YearMonth.of(2026, 9), new BigDecimal("1000.00"),
+            BigDecimal.ZERO, List.of(new PagamentoLancado(9L, new BigDecimal("100.00"), SABADO, "Banco", "Dízimo")));
+
+        PlanoDePagamento plano = PlanoDePagamento.calcular(
+            SABADO, new BigDecimal("1000.00"), new BigDecimal("1000.00"), BigDecimal.ZERO, null,
+            List.of(ALUGUEL), List.of(quitado), CalendarioDeTrabalho.SEGUNDA_A_SABADO
+        );
+
+        assertThat(plano.itens()).extracting(item -> item.despesa().getDescricao()).containsExactly("Aluguel");
+        assertThat(plano.dizimos()).containsExactly(quitado);
+        assertThat(plano.metaDiaria()).isEqualByComparingTo("41.67");
     }
 
     /** Sem custo diário e sem gasto de hoje a devolver: os dois saldos são o mesmo. */

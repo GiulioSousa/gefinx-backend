@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * Quanto falta para cada despesa planejada, e quanto é preciso ganhar por dia até o prazo.
@@ -45,6 +46,10 @@ import java.util.List;
  * <p>{@code receitasDeHoje} é a soma das receitas do dia, sem descontar despesa nenhuma: um
  * número à parte, que a meta não usa.
  *
+ * <p><b>O dízimo disputa o saldo como uma despesa planejada</b>, com o restante do mês como
+ * valor e o último dia do mês como prazo ({@link DizimoDoMes}). Os dois são
+ * {@link CompromissoDoPlano}, e daqui em diante o cálculo não os distingue.
+ *
  * <p>{@code folgaDeHoje} diz por que hoje não é dia de trabalho — "Domingo", o nome do
  * feriado, a descrição do período — e é nulo quando é. Nesse dia a meta já se espalha só pelos
  * dias que contam.
@@ -58,11 +63,12 @@ public record PlanoDePagamento(
     CustoDiario custoDiario,
     LocalDate prazoDecisivo,
     String folgaDeHoje,
-    List<ItemDoPlano> itens
+    List<ItemDoPlano> itens,
+    List<DizimoDoMes> dizimos
 ) {
 
     public record ItemDoPlano(
-        DespesaPlanejada despesa,
+        CompromissoDoPlano despesa,
         BigDecimal acumulado,
         BigDecimal falta,
         int diasDeTrabalho,
@@ -71,9 +77,9 @@ public record PlanoDePagamento(
     ) {
     }
 
-    private static final Comparator<DespesaPlanejada> POR_PRAZO = Comparator
-        .comparing(DespesaPlanejada::getPrazo)
-        .thenComparing(DespesaPlanejada::getId, Comparator.nullsLast(Comparator.naturalOrder()));
+    private static final Comparator<CompromissoDoPlano> POR_PRAZO = Comparator
+        .comparing(CompromissoDoPlano::getPrazo)
+        .thenComparing(CompromissoDoPlano::getId, Comparator.nullsLast(Comparator.naturalOrder()));
 
     /**
      * @param saldoAtual  o dinheiro que há agora, de onde sai a falta de cada despesa
@@ -89,7 +95,30 @@ public record PlanoDePagamento(
         List<DespesaPlanejada> despesas,
         CalendarioDeTrabalho calendario
     ) {
-        List<DespesaPlanejada> ordenadas = despesas.stream().sorted(POR_PRAZO).toList();
+        return calcular(hoje, saldoAtual, saldoDaMeta, receitasDeHoje, custoDiario, despesas, List.of(), calendario);
+    }
+
+    /**
+     * @param dizimos os meses de dízimo que a tela mostra. Só os que têm restante entram nos
+     *                itens e disputam o saldo; o quitado vai só em {@code dizimos}, para a tela
+     *                mostrar as frações dele, e não aparece como compromisso de valor zero
+     */
+    public static PlanoDePagamento calcular(
+        LocalDate hoje,
+        BigDecimal saldoAtual,
+        BigDecimal saldoDaMeta,
+        BigDecimal receitasDeHoje,
+        CustoDiario custoDiario,
+        List<DespesaPlanejada> despesas,
+        List<DizimoDoMes> dizimos,
+        CalendarioDeTrabalho calendario
+    ) {
+        List<CompromissoDoPlano> ordenadas = Stream.<CompromissoDoPlano>concat(
+                despesas.stream(),
+                dizimos.stream().filter(dizimo -> !dizimo.quitado())
+            )
+            .sorted(POR_PRAZO)
+            .toList();
         BigDecimal pendente = pendente(hoje, saldoDaMeta, ordenadas, calendario);
 
         List<ItemDoPlano> itens = new ArrayList<>();
@@ -97,7 +126,7 @@ public record PlanoDePagamento(
         BigDecimal maiorPorDia = BigDecimal.ZERO;
         LocalDate prazoDecisivo = null;
 
-        for (DespesaPlanejada despesa : ordenadas) {
+        for (CompromissoDoPlano despesa : ordenadas) {
             acumulado = acumulado.add(despesa.getValor());
             BigDecimal falta = faltaAte(acumulado, saldoAtual);
             int dias = calendario.contarDias(hoje, despesa.getPrazo());
@@ -127,7 +156,8 @@ public record PlanoDePagamento(
         return new PlanoDePagamento(
             hoje, saldoAtual, receitasDeHoje, metaDiaria, pendente, custoDiario, prazoDecisivo,
             folgaDeHoje,
-            List.copyOf(itens)
+            List.copyOf(itens),
+            List.copyOf(dizimos)
         );
     }
 
@@ -138,12 +168,12 @@ public record PlanoDePagamento(
     private static BigDecimal pendente(
         LocalDate hoje,
         BigDecimal saldo,
-        List<DespesaPlanejada> ordenadas,
+        List<CompromissoDoPlano> ordenadas,
         CalendarioDeTrabalho calendario
     ) {
         BigDecimal acumulado = BigDecimal.ZERO;
         BigDecimal pendente = BigDecimal.ZERO;
-        for (DespesaPlanejada despesa : ordenadas) {
+        for (CompromissoDoPlano despesa : ordenadas) {
             acumulado = acumulado.add(despesa.getValor());
             if (calendario.contarDias(hoje, despesa.getPrazo()) == 0) {
                 pendente = faltaAte(acumulado, saldo);
@@ -178,7 +208,7 @@ public record PlanoDePagamento(
      * que até aqui dizia duas coisas ao mesmo tempo — "vence hoje" e "não sobra dia útil até o
      * prazo" —, e passa a dizer só a segunda.
      */
-    private static SituacaoDaDespesa situacao(DespesaPlanejada despesa, BigDecimal falta, int dias, LocalDate hoje) {
+    private static SituacaoDaDespesa situacao(CompromissoDoPlano despesa, BigDecimal falta, int dias, LocalDate hoje) {
         if (despesa.getPrazo().isBefore(hoje)) {
             return SituacaoDaDespesa.ATRASADA;
         }

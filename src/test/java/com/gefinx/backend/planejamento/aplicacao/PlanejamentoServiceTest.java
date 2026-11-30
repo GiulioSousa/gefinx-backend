@@ -201,6 +201,7 @@ class PlanejamentoServiceTest {
         when(calendario.doUsuario(USUARIO)).thenReturn(CalendarioDeTrabalho.SEGUNDA_A_SABADO);
         return new PlanejamentoService(
             repositorioDespesa, despesas, repositorioContasDeFora, repositorioCategorias, fonteDeSaldo, calendario,
+            mock(DizimoService.class),
             relogio
         );
     }

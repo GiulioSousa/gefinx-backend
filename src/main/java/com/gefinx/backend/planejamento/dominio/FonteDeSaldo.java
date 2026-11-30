@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -29,6 +30,12 @@ public interface FonteDeSaldo {
 
     /** As receitas com data de {@code inicio} a {@code fim}, inclusive, de todas as contas. */
     List<Lancamento> receitasLancadas(Long usuarioId, LocalDate inicio, LocalDate fim);
+
+    /**
+     * A categoria de receita das transações de abertura de conta, o "Saldo inicial", quando já
+     * existe. É dinheiro que já se tinha, e não renda: o dízimo a deixa de fora.
+     */
+    Optional<Long> categoriaDeAbertura(Long usuarioId);
 
     /** As transações informadas, com os nomes de conta e categoria. Id que não é do usuário fica de fora. */
     List<PagamentoLancado> pagamentos(Long usuarioId, Collection<Long> transacaoIds);

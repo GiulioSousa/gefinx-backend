@@ -32,7 +32,7 @@ import java.util.TreeSet;
  * como o resto, e não mudam conta nenhuma. A lista vem sem repetição e em ordem de id: é um
  * conjunto, e a ordem fixa deixa duas despesas com as mesmas etiquetas iguais na comparação.
  */
-public class DespesaPlanejada {
+public class DespesaPlanejada implements CompromissoDoPlano {
 
     /**
      * Quantos dias à frente o plano mostra de cada série recorrente: todas as ocorrências que

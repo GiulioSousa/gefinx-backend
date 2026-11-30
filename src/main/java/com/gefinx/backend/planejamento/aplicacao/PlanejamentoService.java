@@ -4,6 +4,7 @@ import com.gefinx.backend.planejamento.dominio.CalendarioDeTrabalho;
 import com.gefinx.backend.planejamento.dominio.CategoriaDoPlanejamento;
 import com.gefinx.backend.planejamento.dominio.ContaDoPlanejamento;
 import com.gefinx.backend.planejamento.dominio.CustoDiario;
+import com.gefinx.backend.planejamento.dominio.DizimoDoMes;
 import com.gefinx.backend.planejamento.dominio.FonteDeSaldo;
 import com.gefinx.backend.planejamento.dominio.Lancamento;
 import com.gefinx.backend.planejamento.dominio.PlanoDePagamento;
@@ -17,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -30,6 +32,7 @@ public class PlanejamentoService {
     private final RepositorioCategoriasDoCustoDiario repositorioCategoriasDoCustoDiario;
     private final FonteDeSaldo fonteDeSaldo;
     private final CalendarioService calendarioService;
+    private final DizimoService dizimoService;
     private final Clock relogio;
 
     public PlanejamentoService(
@@ -39,6 +42,7 @@ public class PlanejamentoService {
         RepositorioCategoriasDoCustoDiario repositorioCategoriasDoCustoDiario,
         FonteDeSaldo fonteDeSaldo,
         CalendarioService calendarioService,
+        DizimoService dizimoService,
         Clock relogio
     ) {
         this.repositorioDespesa = repositorioDespesa;
@@ -47,6 +51,7 @@ public class PlanejamentoService {
         this.repositorioCategoriasDoCustoDiario = repositorioCategoriasDoCustoDiario;
         this.fonteDeSaldo = fonteDeSaldo;
         this.calendarioService = calendarioService;
+        this.dizimoService = dizimoService;
         this.relogio = relogio;
     }
 
@@ -61,7 +66,7 @@ public class PlanejamentoService {
      *
      * <p><b>O custo diário</b> soma as despesas das categorias escolhidas nos 30 dias até ontem,
      * e divide cada categoria pelos dias em que houve gasto nela, com três exclusões: as das contas de fora, que nunca passaram pelo saldo do planejamento;
-     * os pagamentos de despesa planejada, que já estavam no plano — um "Mercado do mês" pago em
+     * os pagamentos de despesa planejada e as frações do dízimo, que já estavam no plano — um "Mercado do mês" pago em
      * Alimentação seria cobrado duas vezes —; e as de hoje, para a média não mudar a cada gasto.
      * O gasto de hoje nessas categorias é devolvido ao saldo da meta (ver {@link PlanoDePagamento}).
      *
@@ -95,9 +100,14 @@ public class PlanejamentoService {
             .filter(receita -> !contasDeFora.contains(receita.contaId()))
             .toList());
 
+        YearMonth mesDeHoje = YearMonth.from(hoje);
+        List<DizimoDoMes> dizimos = dizimoService.meses(usuarioId).stream()
+            .filter(dizimo -> dizimo.mes().equals(mesDeHoje) || !dizimo.quitado())
+            .toList();
+
         return PlanoDePagamento.calcular(
             hoje, saldoAtual, saldoAtual.add(gastoDeHojeNoCusto), receitasDeHoje, custoDiario,
-            repositorioDespesa.listarPendentesPorUsuario(usuarioId), calendario
+            repositorioDespesa.listarPendentesPorUsuario(usuarioId), dizimos, calendario
         );
     }
 
@@ -116,11 +126,12 @@ public class PlanejamentoService {
         if (candidatos.isEmpty()) {
             return candidatos;
         }
-        Set<Long> pagamentos = repositorioDespesa.filtrarPagamentos(
-            usuarioId, candidatos.stream().map(Lancamento::transacaoId).toList()
-        );
+        List<Long> ids = candidatos.stream().map(Lancamento::transacaoId).toList();
+        Set<Long> pagamentos = repositorioDespesa.filtrarPagamentos(usuarioId, ids);
+        Set<Long> fracoesDoDizimo = dizimoService.filtrarPagamentos(usuarioId, ids);
         return candidatos.stream()
             .filter(despesa -> !pagamentos.contains(despesa.transacaoId()))
+            .filter(despesa -> !fracoesDoDizimo.contains(despesa.transacaoId()))
             .toList();
     }
 

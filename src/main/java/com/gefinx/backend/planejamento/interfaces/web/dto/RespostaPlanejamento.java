@@ -1,5 +1,8 @@
 package com.gefinx.backend.planejamento.interfaces.web.dto;
 
+import com.gefinx.backend.planejamento.dominio.CompromissoDoPlano;
+import com.gefinx.backend.planejamento.dominio.DespesaPlanejada;
+import com.gefinx.backend.planejamento.dominio.DizimoDoMes;
 import com.gefinx.backend.planejamento.dominio.PlanoDePagamento;
 import com.gefinx.backend.planejamento.dominio.Recorrencia;
 import com.gefinx.backend.planejamento.dominio.SituacaoDaDespesa;
@@ -24,6 +27,12 @@ import java.util.List;
  *
  * <p>{@code folgaDeHoje} é o motivo de hoje não contar — "Domingo", o nome do feriado, a
  * descrição do período —, e nulo quando hoje é dia de trabalho.
+ *
+ * <p><b>O dízimo</b> aparece em dois lugares. Em {@code itens}, cada mês com restante, com
+ * {@code id} nulo e {@code dizimo} com o mês ("2026-12"): é um compromisso como os outros, e
+ * disputa o saldo. Em {@code dizimos}, o detalhe — o mês de hoje sempre, quitado ou não, e os
+ * anteriores com restante —, com a conta inteira e as frações pagas. Vazio quando o dízimo não
+ * está ativo.
  */
 public record RespostaPlanejamento(
     LocalDate hoje,
@@ -34,7 +43,8 @@ public record RespostaPlanejamento(
     CustoDiario custoDiario,
     LocalDate prazoDecisivo,
     String folgaDeHoje,
-    List<Item> itens
+    List<Item> itens,
+    List<Dizimo> dizimos
 ) {
 
     /** {@code categorias} vem da maior média para a menor, cada uma pelos dias em que houve gasto nela. */
@@ -59,12 +69,31 @@ public record RespostaPlanejamento(
         Integer parcela,
         Integer totalDeParcelas,
         List<Long> etiquetaIds,
+        String dizimo,
         BigDecimal acumulado,
         BigDecimal falta,
         int diasDeTrabalho,
         BigDecimal porDia,
         SituacaoDaDespesa situacao
     ) {
+    }
+
+    /** Um mês de dízimo: receitas − deduções = base, e 10% dela é o devido. */
+    public record Dizimo(
+        String mes,
+        String descricao,
+        LocalDate prazo,
+        BigDecimal receitas,
+        BigDecimal deducoes,
+        BigDecimal base,
+        BigDecimal devido,
+        BigDecimal pago,
+        BigDecimal restante,
+        List<Fracao> pagamentos
+    ) {
+    }
+
+    public record Fracao(Long transacaoId, BigDecimal valor, LocalDate data, String conta, String categoria) {
     }
 
     public static RespostaPlanejamento apartirDoPlano(PlanoDePagamento plano) {
@@ -86,22 +115,47 @@ public record RespostaPlanejamento(
             ),
             plano.prazoDecisivo(),
             plano.folgaDeHoje(),
-            plano.itens().stream()
-                .map(item -> new Item(
-                    item.despesa().getId(),
-                    item.despesa().getDescricao(),
-                    item.despesa().getValor(),
-                    item.despesa().getPrazo(),
-                    item.despesa().getRecorrencia(),
-                    item.despesa().getParcela(),
-                    item.despesa().getTotalDeParcelas(),
-                    item.despesa().getEtiquetaIds(),
-                    item.acumulado(),
-                    item.falta(),
-                    item.diasDeTrabalho(),
-                    item.porDia(),
-                    item.situacao()
-                ))
+            plano.itens().stream().map(RespostaPlanejamento::item).toList(),
+            plano.dizimos().stream().map(RespostaPlanejamento::dizimo).toList()
+        );
+    }
+
+    private static Item item(PlanoDePagamento.ItemDoPlano item) {
+        CompromissoDoPlano compromisso = item.despesa();
+        DespesaPlanejada despesa = compromisso instanceof DespesaPlanejada planejada ? planejada : null;
+        DizimoDoMes dizimo = compromisso instanceof DizimoDoMes doMes ? doMes : null;
+        return new Item(
+            compromisso.getId(),
+            compromisso.getDescricao(),
+            compromisso.getValor(),
+            compromisso.getPrazo(),
+            despesa == null ? null : despesa.getRecorrencia(),
+            despesa == null ? null : despesa.getParcela(),
+            despesa == null ? null : despesa.getTotalDeParcelas(),
+            despesa == null ? List.of() : despesa.getEtiquetaIds(),
+            dizimo == null ? null : dizimo.mes().toString(),
+            item.acumulado(),
+            item.falta(),
+            item.diasDeTrabalho(),
+            item.porDia(),
+            item.situacao()
+        );
+    }
+
+    private static Dizimo dizimo(DizimoDoMes dizimo) {
+        return new Dizimo(
+            dizimo.mes().toString(),
+            dizimo.getDescricao(),
+            dizimo.getPrazo(),
+            dizimo.receitas(),
+            dizimo.deducoes(),
+            dizimo.base(),
+            dizimo.devido(),
+            dizimo.pago(),
+            dizimo.restante(),
+            dizimo.pagamentos().stream()
+                .map(fracao -> new Fracao(
+                    fracao.transacaoId(), fracao.valor(), fracao.data(), fracao.conta(), fracao.categoria()))
                 .toList()
         );
     }

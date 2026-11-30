@@ -28,7 +28,7 @@ public class ContaService {
     public static final String NOME_PADRAO = "Conta principal";
 
     /** Categoria em que a transação de abertura cai, criada só quando alguém a usa. */
-    static final String CATEGORIA_ABERTURA = "Saldo inicial";
+    public static final String CATEGORIA_ABERTURA = "Saldo inicial";
 
     private final RepositorioConta repositorioConta;
     private final RepositorioTransacao repositorioTransacao;
