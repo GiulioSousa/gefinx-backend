@@ -46,9 +46,11 @@ import java.util.stream.Stream;
  * <p>{@code receitasDeHoje} é a soma das receitas do dia, sem descontar despesa nenhuma: um
  * número à parte, que a meta não usa.
  *
- * <p><b>O dízimo disputa o saldo como uma despesa planejada</b>, com o restante do mês como
- * valor e o último dia do mês como prazo ({@link DizimoDoMes}). Os dois são
- * {@link CompromissoDoPlano}, e daqui em diante o cálculo não os distingue.
+ * <p><b>O dízimo é o primeiro a ser coberto pelo saldo</b>, antes de qualquer despesa, até das
+ * atrasadas, com o restante do mês como valor ({@link DizimoDoMes}). Pedido do dono na revisão
+ * da Etapa 45. Ele entra no acumulado, e por isso as despesas seguintes só contam com o saldo que
+ * sobra depois dele, mas <b>não tem meta própria</b>: não entra no pendente, não tem "por dia" e
+ * não decide prazo. Na meta, ele só aparece pelo que tira do saldo das outras.
  *
  * <p>{@code folgaDeHoje} diz por que hoje não é dia de trabalho — "Domingo", o nome do
  * feriado, a descrição do período — e é nulo quando é. Nesse dia a meta já se espalha só pelos
@@ -100,8 +102,9 @@ public record PlanoDePagamento(
 
     /**
      * @param dizimos os meses de dízimo que a tela mostra. Só os que têm restante entram nos
-     *                itens e disputam o saldo; o quitado vai só em {@code dizimos}, para a tela
-     *                mostrar as frações dele, e não aparece como compromisso de valor zero
+     *                itens, à frente das despesas, e consomem o saldo; o quitado vai só em
+     *                {@code dizimos}, para a tela mostrar as frações dele, e não aparece como
+     *                compromisso de valor zero
      */
     public static PlanoDePagamento calcular(
         LocalDate hoje,
@@ -114,10 +117,9 @@ public record PlanoDePagamento(
         CalendarioDeTrabalho calendario
     ) {
         List<CompromissoDoPlano> ordenadas = Stream.<CompromissoDoPlano>concat(
-                despesas.stream(),
-                dizimos.stream().filter(dizimo -> !dizimo.quitado())
+                dizimos.stream().filter(dizimo -> !dizimo.quitado()).sorted(POR_PRAZO),
+                despesas.stream().sorted(POR_PRAZO)
             )
-            .sorted(POR_PRAZO)
             .toList();
         BigDecimal pendente = pendente(hoje, saldoDaMeta, ordenadas, calendario);
 
@@ -131,7 +133,7 @@ public record PlanoDePagamento(
             BigDecimal falta = faltaAte(acumulado, saldoAtual);
             int dias = calendario.contarDias(hoje, despesa.getPrazo());
 
-            BigDecimal porDiaDaMeta = porDia(
+            BigDecimal porDiaDaMeta = semMetaPropria(despesa) ? null : porDia(
                 faltaAte(acumulado, saldoDaMeta).subtract(pendente).max(BigDecimal.ZERO), dias);
             if (porDiaDaMeta != null && porDiaDaMeta.compareTo(maiorPorDia) > 0) {
                 maiorPorDia = porDiaDaMeta;
@@ -161,9 +163,15 @@ public record PlanoDePagamento(
         );
     }
 
+    /** O dízimo consome o saldo, mas não pede meta: nem pendente, nem por dia. */
+    private static boolean semMetaPropria(CompromissoDoPlano compromisso) {
+        return compromisso instanceof DizimoDoMes;
+    }
+
     /**
      * O que falta das despesas sem dia de trabalho até o prazo. Elas vêm antes das outras na
-     * ordem do prazo, e por isso basta o acumulado da última delas.
+     * ordem do prazo, e por isso basta o acumulado da última delas. O dízimo, à frente de todas,
+     * soma no acumulado e nunca é ele mesmo o pendente.
      */
     private static BigDecimal pendente(
         LocalDate hoje,
@@ -175,7 +183,7 @@ public record PlanoDePagamento(
         BigDecimal pendente = BigDecimal.ZERO;
         for (CompromissoDoPlano despesa : ordenadas) {
             acumulado = acumulado.add(despesa.getValor());
-            if (calendario.contarDias(hoje, despesa.getPrazo()) == 0) {
+            if (!semMetaPropria(despesa) && calendario.contarDias(hoje, despesa.getPrazo()) == 0) {
                 pendente = faltaAte(acumulado, saldo);
             }
         }

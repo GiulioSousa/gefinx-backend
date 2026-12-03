@@ -323,22 +323,68 @@ class PlanoDePagamentoTest {
     }
 
     @Test
-    void oDizimoDisputaOSaldoPeloPrazoComORestante() {
-        // Dízimo de setembro: 10% de 3.000, com 100 pagos — restante 200, vence 30/09.
-        DizimoDoMes setembro = DizimoDoMes.calcular(YearMonth.of(2026, 9), new BigDecimal("3000.00"),
+    void oDizimoEOPrimeiroASerCobertoMesmoVencendoDepoisDasOutras() {
+        // Dízimo de outubro: 10% de 3.000, com 100 pagos — restante 200, vence 31/10, depois do
+        // aluguel de 10/10 e de uma atrasada de 20/09.
+        DizimoDoMes outubro = DizimoDoMes.calcular(YearMonth.of(2026, 10), new BigDecimal("3000.00"),
             BigDecimal.ZERO, List.of(new PagamentoLancado(9L, new BigDecimal("100.00"), SABADO, "Banco", "Dízimo")));
+        DespesaPlanejada atrasada = despesa(3L, "Atrasada", "100.00", SABADO.minusDays(6));
+
+        PlanoDePagamento plano = PlanoDePagamento.calcular(
+            SABADO, new BigDecimal("1000.00"), new BigDecimal("1000.00"), BigDecimal.ZERO, null,
+            List.of(ALUGUEL, atrasada), List.of(outubro), CalendarioDeTrabalho.SEGUNDA_A_SABADO
+        );
+
+        assertThat(plano.itens()).extracting(item -> item.despesa().getDescricao())
+            .containsExactly("Dízimo de outubro/2026", "Atrasada", "Aluguel");
+        assertThat(plano.itens().get(0).despesa().getValor()).isEqualByComparingTo("200.00");
+        assertThat(plano.itens().get(0).situacao()).isEqualTo(SituacaoDaDespesa.COBERTA);
+        assertThat(plano.itens().get(1).acumulado()).isEqualByComparingTo("300.00");
+        assertThat(plano.itens().get(2).acumulado()).isEqualByComparingTo("1800.00");
+        assertThat(plano.dizimos()).containsExactly(outubro);
+    }
+
+    @Test
+    void oDizimoNaoTemMetaPropriaSoTiraSaldoDasOutras() {
+        // O exemplo apresentado ao dono: saldo 1.000, dízimo 200, aluguel 1.500 em 12 dias.
+        DizimoDoMes setembro = DizimoDoMes.calcular(YearMonth.of(2026, 9), new BigDecimal("2000.00"),
+            BigDecimal.ZERO, List.of());
 
         PlanoDePagamento plano = PlanoDePagamento.calcular(
             SABADO, new BigDecimal("1000.00"), new BigDecimal("1000.00"), BigDecimal.ZERO, null,
             List.of(ALUGUEL), List.of(setembro), CalendarioDeTrabalho.SEGUNDA_A_SABADO
         );
 
-        assertThat(plano.itens()).extracting(item -> item.despesa().getDescricao())
-            .containsExactly("Dízimo de setembro/2026", "Aluguel");
-        assertThat(plano.itens().get(0).despesa().getValor()).isEqualByComparingTo("200.00");
-        assertThat(plano.itens().get(0).situacao()).isEqualTo(SituacaoDaDespesa.COBERTA);
-        assertThat(plano.itens().get(1).acumulado()).isEqualByComparingTo("1700.00");
-        assertThat(plano.dizimos()).containsExactly(setembro);
+        assertThat(plano.itens().get(0).porDia()).isNull();
+        assertThat(plano.itens().get(1).falta()).isEqualByComparingTo("700.00");
+        assertThat(plano.metaDiaria()).isEqualByComparingTo("58.34");
+        assertThat(plano.prazoDecisivo()).isEqualTo(DIA_10);
+
+        // Sozinho e sem saldo, falta inteiro, e mesmo assim não pede meta.
+        PlanoDePagamento soODizimo = PlanoDePagamento.calcular(
+            SABADO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, null,
+            List.of(), List.of(setembro), CalendarioDeTrabalho.SEGUNDA_A_SABADO
+        );
+        assertThat(soODizimo.itens().get(0).falta()).isEqualByComparingTo("200.00");
+        assertThat(soODizimo.itens().get(0).porDia()).isNull();
+        assertThat(soODizimo.pendente()).isEqualByComparingTo("0");
+        assertThat(soODizimo.metaDiaria()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void aAtrasadaDepoisDoDizimoLevaOQueEleTirouDoSaldoParaOPendente() {
+        DizimoDoMes setembro = DizimoDoMes.calcular(YearMonth.of(2026, 9), new BigDecimal("2000.00"),
+            BigDecimal.ZERO, List.of());
+        DespesaPlanejada atrasada = despesa(3L, "Atrasada", "300.00", SABADO.minusDays(6));
+
+        PlanoDePagamento plano = PlanoDePagamento.calcular(
+            SABADO, new BigDecimal("100.00"), new BigDecimal("100.00"), BigDecimal.ZERO, null,
+            List.of(atrasada), List.of(setembro), CalendarioDeTrabalho.SEGUNDA_A_SABADO
+        );
+
+        // 200 + 300 − 100 de saldo: o dízimo não é pendente, mas o que ele tirou do saldo falta à atrasada.
+        assertThat(plano.pendente()).isEqualByComparingTo("400.00");
+        assertThat(plano.metaDiaria()).isEqualByComparingTo("400.00");
     }
 
     @Test

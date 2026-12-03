@@ -26,8 +26,8 @@ import java.util.Objects;
  * <p><b>Base negativa é zero</b>, sem levar a diferença para o mês seguinte: um mês com mais
  * despesas descontadas do que receitas não tem dízimo, e não cria crédito.
  *
- * <p>No {@link PlanoDePagamento}, o dízimo disputa o saldo como uma despesa planejada, com o
- * {@code restante} como valor.
+ * <p>No {@link PlanoDePagamento}, o dízimo é o primeiro a ser coberto pelo saldo, com o
+ * {@code restante} como valor, e não tem meta própria.
  */
 public record DizimoDoMes(
     YearMonth mes,

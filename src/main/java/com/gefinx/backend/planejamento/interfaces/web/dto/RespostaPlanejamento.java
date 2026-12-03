@@ -29,8 +29,9 @@ import java.util.List;
  * descrição do período —, e nulo quando hoje é dia de trabalho.
  *
  * <p><b>O dízimo</b> aparece em dois lugares. Em {@code itens}, cada mês com restante, com
- * {@code id} nulo e {@code dizimo} com o mês ("2026-12"): é um compromisso como os outros, e
- * disputa o saldo. Em {@code dizimos}, o detalhe — o mês de hoje sempre, quitado ou não, e os
+ * {@code id} nulo e {@code dizimo} com o mês ("2026-12"): vem à frente das despesas, é o
+ * primeiro a ser coberto pelo saldo, e o {@code porDia} dele é sempre nulo, porque ele não tem
+ * meta própria. Em {@code dizimos}, o detalhe — o mês de hoje sempre, quitado ou não, e os
  * anteriores com restante —, com a conta inteira e as frações pagas. Vazio quando o dízimo não
  * está ativo.
  */
