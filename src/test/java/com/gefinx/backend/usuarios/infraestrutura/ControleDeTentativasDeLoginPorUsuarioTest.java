@@ -20,7 +20,7 @@ class ControleDeTentativasDeLoginPorUsuarioTest {
     @BeforeEach
     void preparar() {
         var politica = new Politica(TENTATIVAS, Duration.ofMinutes(15));
-        var propriedades = new PropriedadesLimiteDeRequisicoes(politica, politica);
+        var propriedades = new PropriedadesLimiteDeRequisicoes(politica, politica, politica);
         controle = new ControleDeTentativasDeLoginPorUsuario(new LimitadorDeRequisicoes(), propriedades);
     }
 

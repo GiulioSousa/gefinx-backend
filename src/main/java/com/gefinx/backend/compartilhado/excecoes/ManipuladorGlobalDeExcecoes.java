@@ -15,6 +15,7 @@ import com.gefinx.backend.planejamento.dominio.excecoes.ParcelasRecusadasExcepti
 import com.gefinx.backend.planejamento.dominio.excecoes.PeriodoSemTrabalhoRecusadoException;
 import com.gefinx.backend.planejamento.dominio.excecoes.RecursoNaoEncontradoNoPlanejamentoException;
 import com.gefinx.backend.usuarios.dominio.excecoes.CredenciaisInvalidasException;
+import com.gefinx.backend.usuarios.dominio.excecoes.RenovacaoConcorrenteException;
 import com.gefinx.backend.usuarios.dominio.excecoes.SenhaRecusadaException;
 import com.gefinx.backend.usuarios.dominio.excecoes.TentativasExcedidasException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -61,6 +62,15 @@ public class ManipuladorGlobalDeExcecoes {
     @ExceptionHandler(CredenciaisInvalidasException.class)
     public ResponseEntity<ErroResposta> tratarCredenciaisInvalidas(CredenciaisInvalidasException excecao) {
         return construirResposta(HttpStatus.UNAUTHORIZED, excecao.getMessage());
+    }
+
+    /**
+     * Outra aba renovou a sessão no mesmo instante. Não é `401`, porque a sessão continua viva: a
+     * tela repete o pedido, já com o cookie que a outra aba recebeu.
+     */
+    @ExceptionHandler(RenovacaoConcorrenteException.class)
+    public ResponseEntity<ErroResposta> tratarRenovacaoConcorrente(RenovacaoConcorrenteException excecao) {
+        return construirResposta(HttpStatus.CONFLICT, excecao.getMessage());
     }
 
     /** No formato das falhas de validação, com o campo, para a tela mostrar o erro embaixo dele. */

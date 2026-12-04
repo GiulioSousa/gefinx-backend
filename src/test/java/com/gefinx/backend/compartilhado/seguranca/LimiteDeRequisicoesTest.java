@@ -24,7 +24,9 @@ import static org.assertj.core.api.Assertions.assertThat;
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
         "gefinx.limite-requisicoes.login.tentativas=3",
-        "gefinx.limite-requisicoes.login.janela=5m"
+        "gefinx.limite-requisicoes.login.janela=5m",
+        "gefinx.limite-requisicoes.renovacao.tentativas=2",
+        "gefinx.limite-requisicoes.renovacao.janela=5m"
     }
 )
 class LimiteDeRequisicoesTest {
@@ -35,6 +37,7 @@ class LimiteDeRequisicoesTest {
     /** {@code %6C} é a letra {@code l}: o Spring MVC roteia isto para o login. */
     private static final String LOGIN_CODIFICADO = "/api/auth/%6Cogin";
     private static final String LOGIN = "/api/auth/login";
+    private static final String RENOVAR = "/api/auth/renovar";
 
     private static final String CREDENCIAIS_INEXISTENTES =
         "{\"usuario\":\"ninguem\",\"senha\":\"senha-qualquer\"}";
@@ -60,6 +63,17 @@ class LimiteDeRequisicoesTest {
         assertThat(postar(LOGIN_CODIFICADO, CREDENCIAIS_INEXISTENTES))
             .as("o caminho codificado não pode escapar do limite já esgotado")
             .isEqualTo(LIMITE_EXCEDIDO);
+    }
+
+    /**
+     * A renovação é pública e consulta o banco a cada chamada. Tem balde próprio: esgotá-lo não
+     * tranca o login, e vice-versa.
+     */
+    @Test
+    void aRenovacaoTemLimiteProprio() {
+        assertThat(postar(RENOVAR, "")).isEqualTo(NAO_AUTORIZADO);
+        assertThat(postar(RENOVAR, "")).isEqualTo(NAO_AUTORIZADO);
+        assertThat(postar(RENOVAR, "")).isEqualTo(LIMITE_EXCEDIDO);
     }
 
     /**

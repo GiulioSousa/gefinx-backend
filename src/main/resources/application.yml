@@ -70,7 +70,19 @@ gefinx:
     fuso-horario: ${PLANEJAMENTO_FUSO_HORARIO:America/Sao_Paulo}
   jwt:
     secret: ${JWT_SECRET}
-    expiracao-minutos: ${JWT_EXPIRACAO_MINUTOS:1440}
+    # Curto de propósito: o JWT fica na memória da página, e é o tempo que ele serviria a quem o
+    # copiasse de lá. Quem mantém a sessão viva é o token de renovação, abaixo.
+    expiracao-minutos: ${JWT_EXPIRACAO_MINUTOS:15}
+  sessao:
+    # O token de renovação, no cookie HttpOnly. Cada renovação o troca por outro com prazo novo:
+    # a sessão sobrevive enquanto for usada pelo menos uma vez dentro da inatividade.
+    inatividade: ${SESSAO_INATIVIDADE:30d}
+    # Desde o login, por mais que a sessão seja usada. Sem teto, uma sessão copiada e usada com
+    # frequência não acabaria nunca.
+    teto: ${SESSAO_TETO:90d}
+    # Só por HTTPS. Os navegadores aceitam cookie seguro em http://localhost; desligar só serve
+    # para abrir o desenvolvimento por um endereço da rede local.
+    cookie-seguro: ${SESSAO_COOKIE_SEGURO:true}
   limite-requisicoes:
     # Protege o login contra força bruta, por endereço de origem.
     login:
@@ -81,6 +93,11 @@ gefinx:
     login-por-conta:
       tentativas: 10
       janela: 15m
+    # Renovações de sessão por endereço de origem. Folgado: cada aba aberta renova ao carregar e
+    # a cada 15 minutos, e várias abas ou aparelhos na mesma rede dividem o endereço.
+    renovacao:
+      tentativas: 30
+      janela: 1m
 
 management:
   server:

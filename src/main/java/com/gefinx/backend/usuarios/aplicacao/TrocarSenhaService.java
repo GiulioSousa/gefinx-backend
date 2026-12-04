@@ -3,6 +3,7 @@ package com.gefinx.backend.usuarios.aplicacao;
 import com.gefinx.backend.compartilhado.auditoria.Auditoria;
 import com.gefinx.backend.usuarios.dominio.ControleDeSessoes;
 import com.gefinx.backend.usuarios.dominio.ControleDeTentativasDeLogin;
+import com.gefinx.backend.usuarios.dominio.RepositorioTokensDeRenovacao;
 import com.gefinx.backend.usuarios.dominio.RepositorioUsuario;
 import com.gefinx.backend.usuarios.dominio.Usuario;
 import com.gefinx.backend.usuarios.dominio.excecoes.CredenciaisInvalidasException;
@@ -22,17 +23,20 @@ public class TrocarSenhaService {
     private final PasswordEncoder codificadorDeSenha;
     private final ControleDeTentativasDeLogin controleDeTentativas;
     private final ControleDeSessoes controleDeSessoes;
+    private final RepositorioTokensDeRenovacao repositorioTokens;
 
     public TrocarSenhaService(
         RepositorioUsuario repositorioUsuario,
         PasswordEncoder codificadorDeSenha,
         ControleDeTentativasDeLogin controleDeTentativas,
-        ControleDeSessoes controleDeSessoes
+        ControleDeSessoes controleDeSessoes,
+        RepositorioTokensDeRenovacao repositorioTokens
     ) {
         this.repositorioUsuario = repositorioUsuario;
         this.codificadorDeSenha = codificadorDeSenha;
         this.controleDeTentativas = controleDeTentativas;
         this.controleDeSessoes = controleDeSessoes;
+        this.repositorioTokens = repositorioTokens;
     }
 
     /**
@@ -45,6 +49,8 @@ public class TrocarSenhaService {
      * <p><b>Trocada a senha, todas as sessões acabam</b>, inclusive as de outros aparelhos: quem
      * troca a senha por suspeita quer justamente tirar quem entrou com a antiga. A de quem pediu
      * continua com um token novo, emitido depois da marca ({@link SenhaTrocada#sessoesValidasApos}).
+     * Os tokens de renovação são apagados: a marca já os recusaria, e apagá-los evita guardar o que
+     * não serve mais.
      * A marca é cortada em milissegundos, a precisão do token, para o novo nunca empatar com ela.
      */
     @Transactional
@@ -70,6 +76,7 @@ public class TrocarSenhaService {
         repositorioUsuario.alterarSenha(usuarioId, codificadorDeSenha.encode(novaSenha));
         Instant marca = Instant.now().truncatedTo(ChronoUnit.MILLIS);
         controleDeSessoes.encerrarTodasAte(usuarioId, marca);
+        repositorioTokens.excluirDoUsuario(usuarioId);
         Auditoria.LOG.info("senha trocada id={} sessoes=encerradas", usuarioId);
         return new SenhaTrocada(usuario, marca);
     }

@@ -4,6 +4,7 @@ import com.gefinx.backend.usuarios.aplicacao.TrocarSenhaService.SenhaTrocada;
 import com.gefinx.backend.usuarios.dominio.ControleDeSessoes;
 import com.gefinx.backend.usuarios.dominio.ControleDeTentativasDeLogin;
 import com.gefinx.backend.usuarios.dominio.ControleDeTentativasDeLogin.ResultadoDaTentativa;
+import com.gefinx.backend.usuarios.dominio.RepositorioTokensDeRenovacao;
 import com.gefinx.backend.usuarios.dominio.RepositorioUsuario;
 import com.gefinx.backend.usuarios.dominio.Usuario;
 import com.gefinx.backend.usuarios.dominio.excecoes.SenhaRecusadaException;
@@ -37,6 +38,7 @@ class TrocarSenhaServiceTest {
     private PasswordEncoder codificador;
     private ControleDeTentativasDeLogin tentativas;
     private ControleDeSessoes sessoes;
+    private RepositorioTokensDeRenovacao tokens;
     private TrocarSenhaService servico;
 
     @BeforeEach
@@ -45,7 +47,8 @@ class TrocarSenhaServiceTest {
         codificador = mock(PasswordEncoder.class);
         tentativas = mock(ControleDeTentativasDeLogin.class);
         sessoes = mock(ControleDeSessoes.class);
-        servico = new TrocarSenhaService(repositorio, codificador, tentativas, sessoes);
+        tokens = mock(RepositorioTokensDeRenovacao.class);
+        servico = new TrocarSenhaService(repositorio, codificador, tentativas, sessoes, tokens);
 
         when(repositorio.buscarPorId(ID)).thenReturn(Optional.of(
             new Usuario(ID, USUARIO, HASH_ATUAL, LocalDateTime.now(), LocalDateTime.now())
@@ -61,6 +64,7 @@ class TrocarSenhaServiceTest {
 
         verify(repositorio).alterarSenha(ID, "$2a$10$hashNovo");
         verify(sessoes).encerrarTodasAte(ID, trocada.sessoesValidasApos());
+        verify(tokens).excluirDoUsuario(ID);
         assertThat(trocada.sessoesValidasApos())
             .as("na precisão do token, para o novo poder ser emitido um milissegundo depois")
             .isEqualTo(trocada.sessoesValidasApos().truncatedTo(ChronoUnit.MILLIS));
@@ -78,6 +82,7 @@ class TrocarSenhaServiceTest {
         verify(tentativas, never()).liberar(any());
         verify(repositorio, never()).alterarSenha(anyLong(), any());
         verify(sessoes, never()).encerrarTodasAte(anyLong(), any());
+        verify(tokens, never()).excluirDoUsuario(anyLong());
     }
 
     /** Sem a trava, um token roubado serviria para adivinhar a senha sem limite. */

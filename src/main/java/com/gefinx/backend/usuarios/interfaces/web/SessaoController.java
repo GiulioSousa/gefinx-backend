@@ -2,6 +2,7 @@ package com.gefinx.backend.usuarios.interfaces.web;
 
 import com.gefinx.backend.compartilhado.seguranca.UsuarioAutenticado;
 import com.gefinx.backend.usuarios.aplicacao.EncerrarSessoesService;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,14 +22,19 @@ import org.springframework.web.bind.annotation.RestController;
 public class SessaoController {
 
     private final EncerrarSessoesService encerrarSessoesService;
+    private final CookieDeRenovacao cookieDeRenovacao;
 
-    public SessaoController(EncerrarSessoesService encerrarSessoesService) {
+    public SessaoController(EncerrarSessoesService encerrarSessoesService, CookieDeRenovacao cookieDeRenovacao) {
         this.encerrarSessoesService = encerrarSessoesService;
+        this.cookieDeRenovacao = cookieDeRenovacao;
     }
 
+    /** A sessão de quem pediu também acaba, então o cookie dela vai embora junto. */
     @DeleteMapping
     public ResponseEntity<Void> encerrarTodas() {
         encerrarSessoesService.executar(UsuarioAutenticado.obterId());
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.noContent()
+            .header(HttpHeaders.SET_COOKIE, cookieDeRenovacao.apagar())
+            .build();
     }
 }

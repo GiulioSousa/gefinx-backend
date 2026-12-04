@@ -155,7 +155,10 @@ padrão, e a subida **falha** se faltarem — que é o comportamento desejado.
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | sim | Conexão de execução (`gefinx_app`) |
 | `DB_MIGRACAO_USERNAME`, `DB_MIGRACAO_PASSWORD` | sim | Credencial do Flyway (`gefinx_migracao`) |
 | `JWT_SECRET` | sim | Base64, mínimo 48 bytes para HS384 |
-| `JWT_EXPIRACAO_MINUTOS` | não | Padrão 1440 (24h) |
+| `JWT_EXPIRACAO_MINUTOS` | não | Padrão 15. O JWT fica na memória da página; quem mantém a sessão é o token de renovação |
+| `SESSAO_INATIVIDADE` | não | Padrão `30d`. Quanto a sessão sobrevive sem uso; cada renovação recomeça a contagem |
+| `SESSAO_TETO` | não | Padrão `90d`. Quanto a sessão dura desde o login, por mais que seja usada |
+| `SESSAO_COOKIE_SEGURO` | não | Padrão `true` (cookie só por HTTPS). Nunca desligue em produção |
 | `SERVER_ADDRESS` | **sim, atrás de proxy** | `127.0.0.1` — o proxy passa a ser a única entrada |
 | `FORWARD_HEADERS_STRATEGY` | **sim, atrás de proxy** | `FRAMEWORK` — ver o aviso abaixo |
 | `CORS_ORIGENS` | não | Vazio quando frontend e API dividem o domínio |
