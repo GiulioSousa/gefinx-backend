@@ -23,7 +23,20 @@ automaticamente a cada release.
 
 <!-- versoes:inicio -->
 
-Versão atual: **0.2.0**. Histórico completo no [CHANGELOG](CHANGELOG.md).
+Versão atual: **0.3.0**. Histórico completo no [CHANGELOG](CHANGELOG.md).
+
+### 0.3.0 — 04/12/2026
+
+**⚠ Mudanças incompatíveis**
+
+- **planejamento:** a API de despesas planejadas troca o campo etiquetaId por etiquetaIds, uma lista de ate tres ids, na requisicao e nas respostas da despesa, do plano e do historico de pagas.
+
+**Funcionalidades**
+
+- **auth:** renova a sessao por token em cookie httponly
+- **planejamento:** calcula o dizimo do mes e aceita pagamento em fracoes
+- **planejamento:** cobre o dizimo antes das despesas e sem meta propria
+- **planejamento:** permite ate tres etiquetas por despesa planejada
 
 ### 0.2.0 — 09/11/2026
 
