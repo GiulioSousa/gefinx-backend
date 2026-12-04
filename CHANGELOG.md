@@ -2,6 +2,12 @@
 
 ## [0.3.0](https://github.com/GiulioSousa/gefinx-backend/compare/v0.2.0...v0.3.0) (2026-12-04)
 
+Etiquetas, dízimo e sessão renovada por cookie. As despesas planejadas aceitam até três
+etiquetas. O dízimo do mês é calculado a partir das receitas, menos as despesas das categorias
+escolhidas, vence no último dia do mês, entra no plano antes das despesas e pode ser pago em frações.
+A sessão passa a viver num token de renovação guardado num cookie `HttpOnly`, trocado a cada uso e
+com detecção de cópia, e o JWT passa a durar 15 minutos. Traz as migrations `V19` a `V21` e muda
+as APIs das etiquetas e da autenticação: requer o frontend 0.3.0.
 
 ### ⚠ BREAKING CHANGES
 
