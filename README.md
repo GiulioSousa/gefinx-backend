@@ -23,7 +23,27 @@ automaticamente a cada release.
 
 <!-- versoes:inicio -->
 
-Versão atual: **0.2.0**. Histórico completo no [CHANGELOG](CHANGELOG.md).
+Versão atual: **0.3.0**. Histórico completo no [CHANGELOG](CHANGELOG.md).
+
+### 0.3.0 — 04/12/2026
+
+Etiquetas, dízimo e sessão renovada por cookie. As despesas planejadas aceitam até três
+etiquetas. O dízimo do mês é calculado a partir das receitas, menos as despesas das categorias
+escolhidas, vence no último dia do mês, entra no plano antes das despesas e pode ser pago em frações.
+A sessão passa a viver num token de renovação guardado num cookie `HttpOnly`, trocado a cada uso e
+com detecção de cópia, e o JWT passa a durar 15 minutos. Traz as migrations `V19` a `V21` e muda
+as APIs das etiquetas e da autenticação: requer o frontend 0.3.0.
+
+**⚠ Mudanças incompatíveis**
+
+- **planejamento:** a API de despesas planejadas troca o campo etiquetaId por etiquetaIds, uma lista de ate tres ids, na requisicao e nas respostas da despesa, do plano e do historico de pagas.
+
+**Funcionalidades**
+
+- **auth:** renova a sessao por token em cookie httponly
+- **planejamento:** calcula o dizimo do mes e aceita pagamento em fracoes
+- **planejamento:** cobre o dizimo antes das despesas e sem meta propria
+- **planejamento:** permite ate tres etiquetas por despesa planejada
 
 ### 0.2.0 — 09/11/2026
 

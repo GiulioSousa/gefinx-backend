@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.3.0](https://github.com/GiulioSousa/gefinx-backend/compare/v0.2.0...v0.3.0) (2026-12-04)
+
+Etiquetas, dízimo e sessão renovada por cookie. As despesas planejadas aceitam até três
+etiquetas. O dízimo do mês é calculado a partir das receitas, menos as despesas das categorias
+escolhidas, vence no último dia do mês, entra no plano antes das despesas e pode ser pago em frações.
+A sessão passa a viver num token de renovação guardado num cookie `HttpOnly`, trocado a cada uso e
+com detecção de cópia, e o JWT passa a durar 15 minutos. Traz as migrations `V19` a `V21` e muda
+as APIs das etiquetas e da autenticação: requer o frontend 0.3.0.
+
+### ⚠ BREAKING CHANGES
+
+* **planejamento:** a API de despesas planejadas troca o campo etiquetaId por etiquetaIds, uma lista de ate tres ids, na requisicao e nas respostas da despesa, do plano e do historico de pagas.
+
+### Funcionalidades
+
+* **auth:** renova a sessao por token em cookie httponly ([3ffc2c8](https://github.com/GiulioSousa/gefinx-backend/commit/3ffc2c8ce443b7e85c7e49732db47049518ceeb0))
+* **planejamento:** calcula o dizimo do mes e aceita pagamento em fracoes ([ba320db](https://github.com/GiulioSousa/gefinx-backend/commit/ba320db898399a061738f307c8d6bba9eb9334a3))
+* **planejamento:** cobre o dizimo antes das despesas e sem meta propria ([6cec9af](https://github.com/GiulioSousa/gefinx-backend/commit/6cec9afbf85710eaeaeedc5f09b67795fe331ba0))
+* **planejamento:** permite ate tres etiquetas por despesa planejada ([408ce0a](https://github.com/GiulioSousa/gefinx-backend/commit/408ce0aa93dcf7ce7b3ab777e3fb1955541a029e))
+
 ## [0.2.0](https://github.com/GiulioSousa/gefinx-backend/compare/v0.1.0...v0.2.0) (2026-11-09)
 
 Custo diário na meta, e uma meta que acompanha cada lançamento. A meta diária passa a somar o
