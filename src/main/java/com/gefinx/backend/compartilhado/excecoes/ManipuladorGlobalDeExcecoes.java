@@ -14,6 +14,7 @@ import com.gefinx.backend.planejamento.dominio.excecoes.PagamentoNaoDesfeitoExce
 import com.gefinx.backend.planejamento.dominio.excecoes.ParcelasRecusadasException;
 import com.gefinx.backend.planejamento.dominio.excecoes.PeriodoSemTrabalhoRecusadoException;
 import com.gefinx.backend.planejamento.dominio.excecoes.RecursoNaoEncontradoNoPlanejamentoException;
+import com.gefinx.backend.usuarios.dominio.excecoes.CodigoDeRecuperacaoInvalidoException;
 import com.gefinx.backend.usuarios.dominio.excecoes.CredenciaisInvalidasException;
 import com.gefinx.backend.usuarios.dominio.excecoes.RenovacaoConcorrenteException;
 import com.gefinx.backend.usuarios.dominio.excecoes.SenhaRecusadaException;
@@ -59,8 +60,8 @@ public class ManipuladorGlobalDeExcecoes {
         return construirResposta(HttpStatus.CONFLICT, excecao.getMessage());
     }
 
-    @ExceptionHandler(CredenciaisInvalidasException.class)
-    public ResponseEntity<ErroResposta> tratarCredenciaisInvalidas(CredenciaisInvalidasException excecao) {
+    @ExceptionHandler({CredenciaisInvalidasException.class, CodigoDeRecuperacaoInvalidoException.class})
+    public ResponseEntity<ErroResposta> tratarCredenciaisInvalidas(RuntimeException excecao) {
         return construirResposta(HttpStatus.UNAUTHORIZED, excecao.getMessage());
     }
 

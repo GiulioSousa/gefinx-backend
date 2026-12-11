@@ -11,9 +11,13 @@ import java.time.Duration;
  * @param renovacao     renovações de sessão por endereço de origem, aplicadas no filtro. Adivinhar
  *                      um token de 256 bits não é o risco; o limite existe porque a rota é pública
  *                      e cada chamada consulta o banco
+ * @param recuperacao   recuperações de senha por endereço de origem, aplicadas no filtro. Não há
+ *                      par por conta, de propósito: ver {@code CodigosDeRecuperacaoService#recuperar}
  */
 @ConfigurationProperties(prefix = "gefinx.limite-requisicoes")
-public record PropriedadesLimiteDeRequisicoes(Politica login, Politica loginPorConta, Politica renovacao) {
+public record PropriedadesLimiteDeRequisicoes(
+    Politica login, Politica loginPorConta, Politica renovacao, Politica recuperacao
+) {
 
     /**
      * @param tentativas quantas requisições são permitidas dentro da janela

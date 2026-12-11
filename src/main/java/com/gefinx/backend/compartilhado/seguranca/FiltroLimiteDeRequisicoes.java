@@ -22,8 +22,8 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Protege as rotas públicas — o login contra força bruta, a renovação contra uso abusivo —,
- * limitando a quantidade de requisições por origem.
+ * Protege as rotas públicas — o login e a recuperação de senha contra força bruta, a renovação
+ * contra uso abusivo —, limitando a quantidade de requisições por origem.
  *
  * <p>A lista teve uma rota só desde que o cadastro deixou de existir até a renovação de sessão
  * chegar. O desenho — casar por padrão, derivar a chave do nome do balde — é o que fecha o
@@ -60,7 +60,8 @@ public class FiltroLimiteDeRequisicoes extends OncePerRequestFilter {
         this.objectMapper = objectMapper;
         this.rotasLimitadas = List.of(
             new RotaLimitada("login", rotaPost("/api/auth/login"), propriedades.login()),
-            new RotaLimitada("renovacao", rotaPost("/api/auth/renovar"), propriedades.renovacao())
+            new RotaLimitada("renovacao", rotaPost("/api/auth/renovar"), propriedades.renovacao()),
+            new RotaLimitada("recuperacao", rotaPost("/api/auth/recuperar"), propriedades.recuperacao())
         );
     }
 

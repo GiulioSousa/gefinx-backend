@@ -11,13 +11,9 @@ import com.gefinx.backend.usuarios.dominio.excecoes.SessaoExpiradaException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
-import java.util.HexFormat;
 import java.util.UUID;
 
 /**
@@ -154,19 +150,9 @@ public class SessaoService {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
-    /**
-     * SHA-256, sem sal e sem custo, ao contrário da senha. A senha precisa de BCrypt porque é
-     * escolhida por gente e cabe num dicionário; este token é aleatório, com 256 bits, e não há
-     * dicionário que o alcance. Um hash rápido também deixa buscá-lo pelo índice.
-     */
+    /** Ver {@link ResumoSha256}: o token é aleatório, com 256 bits, e por isso basta o hash simples. */
     static String hash(String tokenEmClaro) {
-        try {
-            byte[] resumo = MessageDigest.getInstance("SHA-256")
-                .digest(tokenEmClaro.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(resumo);
-        } catch (NoSuchAlgorithmException excecao) {
-            throw new IllegalStateException("SHA-256 indisponível na JVM", excecao);
-        }
+        return ResumoSha256.de(tokenEmClaro);
     }
 
     /**

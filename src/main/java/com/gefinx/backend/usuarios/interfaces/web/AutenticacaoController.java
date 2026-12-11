@@ -2,13 +2,17 @@ package com.gefinx.backend.usuarios.interfaces.web;
 
 import com.gefinx.backend.compartilhado.excecoes.ErroResposta;
 import com.gefinx.backend.usuarios.aplicacao.AutenticacaoService;
+import com.gefinx.backend.usuarios.aplicacao.CodigosDeRecuperacaoService;
+import com.gefinx.backend.usuarios.aplicacao.CodigosDeRecuperacaoService.SenhaRecuperada;
 import com.gefinx.backend.usuarios.aplicacao.SessaoService;
 import com.gefinx.backend.usuarios.aplicacao.SessaoService.SessaoAtiva;
 import com.gefinx.backend.usuarios.dominio.Usuario;
 import com.gefinx.backend.usuarios.dominio.excecoes.SessaoExpiradaException;
 import com.gefinx.backend.usuarios.infraestrutura.JwtService;
 import com.gefinx.backend.usuarios.interfaces.web.dto.RequisicaoLogin;
+import com.gefinx.backend.usuarios.interfaces.web.dto.RequisicaoRecuperacao;
 import com.gefinx.backend.usuarios.interfaces.web.dto.RespostaAutenticacao;
+import com.gefinx.backend.usuarios.interfaces.web.dto.RespostaRecuperacao;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -22,7 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.Instant;
 
 /**
- * Login, renovação e saída. O cadastro pela API deixou de existir: sem verificação de e-mail, a
+ * Login, renovação, recuperação de senha e saída. O cadastro pela API deixou de existir: sem verificação de e-mail, a
  * rota aberta deixava qualquer um que alcançasse o endereço criar conta e usar o sistema, e
  * verificar endereço exigiria um canal de envio que o projeto não tem. As contas passam a nascer
  * no banco, por quem opera — ver backend/db/criar-usuario.sql.
@@ -36,17 +40,20 @@ import java.time.Instant;
 public class AutenticacaoController {
 
     private final AutenticacaoService autenticacaoService;
+    private final CodigosDeRecuperacaoService codigosService;
     private final SessaoService sessaoService;
     private final JwtService jwtService;
     private final CookieDeRenovacao cookieDeRenovacao;
 
     public AutenticacaoController(
         AutenticacaoService autenticacaoService,
+        CodigosDeRecuperacaoService codigosService,
         SessaoService sessaoService,
         JwtService jwtService,
         CookieDeRenovacao cookieDeRenovacao
     ) {
         this.autenticacaoService = autenticacaoService;
+        this.codigosService = codigosService;
         this.sessaoService = sessaoService;
         this.jwtService = jwtService;
         this.cookieDeRenovacao = cookieDeRenovacao;
@@ -75,6 +82,23 @@ public class AutenticacaoController {
                 .header(HttpHeaders.SET_COOKIE, cookieDeRenovacao.apagar())
                 .body(new ErroResposta(HttpStatus.UNAUTHORIZED.value(), excecao.getMessage()));
         }
+    }
+
+    /**
+     * Troca a senha com um código de recuperação e já entra, como o login: a recuperação encerra
+     * todas as sessões, e a nova é emitida um milissegundo depois da marca, como na troca de senha.
+     */
+    @PostMapping("/recuperar")
+    public ResponseEntity<RespostaRecuperacao> recuperar(@Valid @RequestBody RequisicaoRecuperacao requisicao) {
+        SenhaRecuperada recuperada = codigosService.recuperar(
+            requisicao.usuario(), requisicao.codigo(), requisicao.novaSenha()
+        );
+        Instant emissao = recuperada.sessoesValidasApos().plusMillis(1);
+        SessaoAtiva sessao = sessaoService.iniciar(recuperada.usuario(), emissao);
+        String jwt = jwtService.gerarToken(recuperada.usuario(), emissao);
+        return ResponseEntity.ok()
+            .header(HttpHeaders.SET_COOKIE, cookieDeRenovacao.criar(sessao))
+            .body(new RespostaRecuperacao(jwt, recuperada.usuario().getUsuario(), recuperada.codigosRestantes()));
     }
 
     /**

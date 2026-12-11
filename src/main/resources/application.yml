@@ -98,6 +98,12 @@ gefinx:
     renovacao:
       tentativas: 30
       janela: 1m
+    # Recuperações de senha por endereço de origem. Sem par por conta, de propósito: uma trava por
+    # conta deixaria quem quisesse atrapalhar travar o login e a recuperação juntos. O que segura a
+    # força bruta é o código, com cerca de 59 bits; este limite é a segunda barreira.
+    recuperacao:
+      tentativas: 10
+      janela: 15m
 
 management:
   server:

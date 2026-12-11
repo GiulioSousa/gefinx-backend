@@ -26,7 +26,9 @@ import static org.assertj.core.api.Assertions.assertThat;
         "gefinx.limite-requisicoes.login.tentativas=3",
         "gefinx.limite-requisicoes.login.janela=5m",
         "gefinx.limite-requisicoes.renovacao.tentativas=2",
-        "gefinx.limite-requisicoes.renovacao.janela=5m"
+        "gefinx.limite-requisicoes.renovacao.janela=5m",
+        "gefinx.limite-requisicoes.recuperacao.tentativas=2",
+        "gefinx.limite-requisicoes.recuperacao.janela=5m"
     }
 )
 class LimiteDeRequisicoesTest {
@@ -38,6 +40,12 @@ class LimiteDeRequisicoesTest {
     private static final String LOGIN_CODIFICADO = "/api/auth/%6Cogin";
     private static final String LOGIN = "/api/auth/login";
     private static final String RENOVAR = "/api/auth/renovar";
+    private static final String RECUPERAR = "/api/auth/recuperar";
+    /** {@code %72} é a letra {@code r}. */
+    private static final String RECUPERAR_CODIFICADO = "/api/auth/%72ecuperar";
+
+    private static final String RECUPERACAO_INEXISTENTE =
+        "{\"usuario\":\"ninguem\",\"codigo\":\"AAAA-AAAA-AAAA\",\"novaSenha\":\"uma frase de senha nova\"}";
 
     private static final String CREDENCIAIS_INEXISTENTES =
         "{\"usuario\":\"ninguem\",\"senha\":\"senha-qualquer\"}";
@@ -74,6 +82,14 @@ class LimiteDeRequisicoesTest {
         assertThat(postar(RENOVAR, "")).isEqualTo(NAO_AUTORIZADO);
         assertThat(postar(RENOVAR, "")).isEqualTo(NAO_AUTORIZADO);
         assertThat(postar(RENOVAR, "")).isEqualTo(LIMITE_EXCEDIDO);
+    }
+
+    /** Pelo caminho codificado também, como o login: a regra vale para cada rota pública. */
+    @Test
+    void aRecuperacaoTemLimiteProprio() {
+        assertThat(postar(RECUPERAR, RECUPERACAO_INEXISTENTE)).isEqualTo(NAO_AUTORIZADO);
+        assertThat(postar(RECUPERAR_CODIFICADO, RECUPERACAO_INEXISTENTE)).isEqualTo(NAO_AUTORIZADO);
+        assertThat(postar(RECUPERAR, RECUPERACAO_INEXISTENTE)).isEqualTo(LIMITE_EXCEDIDO);
     }
 
     /**
