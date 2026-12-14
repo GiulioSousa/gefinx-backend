@@ -70,7 +70,13 @@ class DespesaPlanejadaServiceTest {
             Clock.fixed(HOJE.atStartOfDay(SAO_PAULO).plusHours(12).toInstant(), SAO_PAULO)
         );
         when(repositorio.buscarPendentePorIdEUsuario(DESPESA, USUARIO)).thenReturn(Optional.of(
-            new DespesaPlanejada(DESPESA, "Aluguel", new BigDecimal("1500.00"), LocalDate.of(2026, 10, 10), USUARIO)
+            DespesaPlanejada.reconstituida()
+                .id(DESPESA)
+                .descricao("Aluguel")
+                .valor(new BigDecimal("1500.00"))
+                .prazo(LocalDate.of(2026, 10, 10))
+                .usuarioId(USUARIO)
+                .criar()
         ));
         when(repositorio.buscarPendentePorIdEUsuario(DESPESA, OUTRO_USUARIO)).thenReturn(Optional.empty());
         when(etiquetas.buscarPorIdEUsuario(ETIQUETA, USUARIO)).thenReturn(Optional.of(
@@ -151,8 +157,22 @@ class DespesaPlanejadaServiceTest {
      */
     @Test
     void oHistoricoJuntaCadaPagaASuaTransacao() {
-        DespesaPlanejada aluguel = new DespesaPlanejada(1L, "Aluguel", new BigDecimal("1500.00"), HOJE, USUARIO, 10L);
-        DespesaPlanejada luz = new DespesaPlanejada(2L, "Luz", new BigDecimal("80.00"), HOJE, USUARIO, 20L);
+        DespesaPlanejada aluguel = DespesaPlanejada.reconstituida()
+            .id(1L)
+            .descricao("Aluguel")
+            .valor(new BigDecimal("1500.00"))
+            .prazo(HOJE)
+            .usuarioId(USUARIO)
+            .transacaoId(10L)
+            .criar();
+        DespesaPlanejada luz = DespesaPlanejada.reconstituida()
+            .id(2L)
+            .descricao("Luz")
+            .valor(new BigDecimal("80.00"))
+            .prazo(HOJE)
+            .usuarioId(USUARIO)
+            .transacaoId(20L)
+            .criar();
         when(repositorio.listarPagasPorUsuario(USUARIO, 0, 20)).thenReturn(new Pagina<>(List.of(aluguel, luz), 0, 20, 2));
         when(fonteDeSaldo.pagamentos(USUARIO, List.of(10L, 20L))).thenReturn(List.of(
             new PagamentoLancado(10L, new BigDecimal("1480.00"), HOJE.plusDays(1), "Banco", "Moradia")
@@ -171,7 +191,14 @@ class DespesaPlanejadaServiceTest {
 
     @Test
     void pagarNoDiaDoPrazoNaoEAtraso() {
-        DespesaPlanejada despesa = new DespesaPlanejada(1L, "Aluguel", BigDecimal.TEN, HOJE, USUARIO, 10L);
+        DespesaPlanejada despesa = DespesaPlanejada.reconstituida()
+            .id(1L)
+            .descricao("Aluguel")
+            .valor(BigDecimal.TEN)
+            .prazo(HOJE)
+            .usuarioId(USUARIO)
+            .transacaoId(10L)
+            .criar();
 
         DespesaPaga paga = new DespesaPaga(despesa, Optional.of(new PagamentoLancado(10L, BigDecimal.TEN, HOJE, "Banco", "Moradia")));
 
@@ -180,9 +207,14 @@ class DespesaPlanejadaServiceTest {
 
     @Test
     void pagarARecorrenteColocaAProximaNoPlano() {
-        when(repositorio.buscarPendentePorIdEUsuario(DESPESA, USUARIO)).thenReturn(Optional.of(new DespesaPlanejada(
-            DESPESA, "Aluguel do carro", new BigDecimal("600.00"), HOJE, USUARIO, null, Recorrencia.SEMANAL, null, null
-        )));
+        when(repositorio.buscarPendentePorIdEUsuario(DESPESA, USUARIO)).thenReturn(Optional.of(DespesaPlanejada.reconstituida()
+            .id(DESPESA)
+            .descricao("Aluguel do carro")
+            .valor(new BigDecimal("600.00"))
+            .prazo(HOJE)
+            .usuarioId(USUARIO)
+            .recorrencia(Recorrencia.SEMANAL)
+            .criar()));
         when(registroDePagamento.registrar(any(), any(), any(), any(), any(), any())).thenReturn(TRANSACAO);
 
         servico.pagar(USUARIO, DESPESA, "Aluguel do carro", new BigDecimal("600.00"), HOJE, CATEGORIA, CONTA);
@@ -198,9 +230,14 @@ class DespesaPlanejadaServiceTest {
     /** Pagamento desfeito e refeito: a sucessora gerada da primeira vez continua valendo. */
     @Test
     void naoGeraUmaSegundaProxima() {
-        when(repositorio.buscarPendentePorIdEUsuario(DESPESA, USUARIO)).thenReturn(Optional.of(new DespesaPlanejada(
-            DESPESA, "Aluguel do carro", new BigDecimal("600.00"), HOJE, USUARIO, null, Recorrencia.SEMANAL, null, null
-        )));
+        when(repositorio.buscarPendentePorIdEUsuario(DESPESA, USUARIO)).thenReturn(Optional.of(DespesaPlanejada.reconstituida()
+            .id(DESPESA)
+            .descricao("Aluguel do carro")
+            .valor(new BigDecimal("600.00"))
+            .prazo(HOJE)
+            .usuarioId(USUARIO)
+            .recorrencia(Recorrencia.SEMANAL)
+            .criar()));
         when(repositorio.temSucessora(DESPESA)).thenReturn(true);
 
         servico.pagar(USUARIO, DESPESA, "Aluguel do carro", new BigDecimal("600.00"), HOJE, CATEGORIA, CONTA);
@@ -219,9 +256,15 @@ class DespesaPlanejadaServiceTest {
     /** Com a próxima já paga, nada é tocado: nem a transação, nem a despesa. */
     @Test
     void naoDesfazSeAProximaJaFoiPaga() {
-        DespesaPlanejada paga = new DespesaPlanejada(
-            DESPESA, "Aluguel do carro", BigDecimal.TEN, HOJE, USUARIO, TRANSACAO, Recorrencia.SEMANAL, null, null
-        );
+        DespesaPlanejada paga = DespesaPlanejada.reconstituida()
+            .id(DESPESA)
+            .descricao("Aluguel do carro")
+            .valor(BigDecimal.TEN)
+            .prazo(HOJE)
+            .usuarioId(USUARIO)
+            .transacaoId(TRANSACAO)
+            .recorrencia(Recorrencia.SEMANAL)
+            .criar();
         when(repositorio.buscarPagaPorIdEUsuario(DESPESA, USUARIO)).thenReturn(Optional.of(paga));
         when(repositorio.buscarSucessora(DESPESA)).thenReturn(Optional.of(paga.proxima().pagaCom(100L)));
 
@@ -234,7 +277,14 @@ class DespesaPlanejadaServiceTest {
     /** A despesa perde o pagamento antes de a transação sumir, para a cópia em memória não a restaurar. */
     @Test
     void desfazerGravaADespesaSemPagamentoAntesDeExcluirATransacao() {
-        DespesaPlanejada paga = new DespesaPlanejada(DESPESA, "IPVA", BigDecimal.TEN, HOJE, USUARIO, TRANSACAO);
+        DespesaPlanejada paga = DespesaPlanejada.reconstituida()
+            .id(DESPESA)
+            .descricao("IPVA")
+            .valor(BigDecimal.TEN)
+            .prazo(HOJE)
+            .usuarioId(USUARIO)
+            .transacaoId(TRANSACAO)
+            .criar();
         when(repositorio.buscarPagaPorIdEUsuario(DESPESA, USUARIO)).thenReturn(Optional.of(paga));
         when(repositorio.buscarSucessora(DESPESA)).thenReturn(Optional.empty());
 
@@ -248,9 +298,14 @@ class DespesaPlanejadaServiceTest {
     /** Duas semanas de atraso: entram as que também já venceram e as dos próximos 30 dias, e nenhuma depois. */
     @Test
     void aAtrasadaQueSeRepetePoeAsSeguintesNoPlano() {
-        DespesaPlanejada atrasada = new DespesaPlanejada(
-            DESPESA, "Aluguel do carro", new BigDecimal("600.00"), HOJE.minusDays(15), USUARIO, null, Recorrencia.SEMANAL, null, null
-        );
+        DespesaPlanejada atrasada = DespesaPlanejada.reconstituida()
+            .id(DESPESA)
+            .descricao("Aluguel do carro")
+            .valor(new BigDecimal("600.00"))
+            .prazo(HOJE.minusDays(15))
+            .usuarioId(USUARIO)
+            .recorrencia(Recorrencia.SEMANAL)
+            .criar();
         when(repositorio.travarQueSeRepetemAte(USUARIO, HOJE.plusDays(30))).thenReturn(List.of(atrasada));
         salvarDandoId();
 
@@ -266,9 +321,15 @@ class DespesaPlanejadaServiceTest {
     /** A mensal deste mês não traz a do mês que vem antes de ela entrar nos 30 dias. */
     @Test
     void aSeguinteForaDosTrintaDiasNaoEntraAinda() {
-        DespesaPlanejada luz = new DespesaPlanejada(
-            DESPESA, "Luz", BigDecimal.TEN, HOJE.plusDays(5), USUARIO, null, Recorrencia.MENSAL, 3, null
-        );
+        DespesaPlanejada luz = DespesaPlanejada.reconstituida()
+            .id(DESPESA)
+            .descricao("Luz")
+            .valor(BigDecimal.TEN)
+            .prazo(HOJE.plusDays(5))
+            .usuarioId(USUARIO)
+            .recorrencia(Recorrencia.MENSAL)
+            .diaDoVencimento(3)
+            .criar();
         when(repositorio.travarQueSeRepetemAte(USUARIO, HOJE.plusDays(30))).thenReturn(List.of(luz));
 
         servico.colocarSeriesEmDia(USUARIO);
@@ -279,9 +340,15 @@ class DespesaPlanejadaServiceTest {
     /** A que já tem a seguinte — paga antes e desfeita, ou posta em dia noutra leitura — não gera outra. */
     @Test
     void aAtrasadaComAProximaNaoGeraOutra() {
-        DespesaPlanejada atrasada = new DespesaPlanejada(
-            DESPESA, "Luz", BigDecimal.TEN, HOJE.minusDays(3), USUARIO, null, Recorrencia.MENSAL, 25, null
-        );
+        DespesaPlanejada atrasada = DespesaPlanejada.reconstituida()
+            .id(DESPESA)
+            .descricao("Luz")
+            .valor(BigDecimal.TEN)
+            .prazo(HOJE.minusDays(3))
+            .usuarioId(USUARIO)
+            .recorrencia(Recorrencia.MENSAL)
+            .diaDoVencimento(25)
+            .criar();
         when(repositorio.travarQueSeRepetemAte(USUARIO, HOJE.plusDays(30))).thenReturn(List.of(atrasada));
         when(repositorio.temSucessora(DESPESA)).thenReturn(true);
 
@@ -338,9 +405,14 @@ class DespesaPlanejadaServiceTest {
     /** A que já não se repete é o fim da série: a anterior pendente deixa de se repetir. */
     @Test
     void excluirOFimDaSerieTiraARecorrenciaDaAnterior() {
-        when(repositorio.buscarPendentePorIdEUsuario(DESPESA, USUARIO)).thenReturn(Optional.of(new DespesaPlanejada(
-            DESPESA, "Aluguel do carro", BigDecimal.TEN, HOJE.plusDays(5), USUARIO, null, null, null, 4L
-        )));
+        when(repositorio.buscarPendentePorIdEUsuario(DESPESA, USUARIO)).thenReturn(Optional.of(DespesaPlanejada.reconstituida()
+            .id(DESPESA)
+            .descricao("Aluguel do carro")
+            .valor(BigDecimal.TEN)
+            .prazo(HOJE.plusDays(5))
+            .usuarioId(USUARIO)
+            .anteriorId(4L)
+            .criar()));
         when(repositorio.buscarPendentePorIdEUsuario(4L, USUARIO)).thenReturn(Optional.of(semanal(4L, -2, null, null)));
 
         servico.excluir(USUARIO, DESPESA, false);
@@ -384,9 +456,15 @@ class DespesaPlanejadaServiceTest {
     /** A próxima vence nos 30 dias do plano: fica, porque a desfeita a teria de qualquer jeito. */
     @Test
     void desfazerDaAtrasadaMantemAProxima() {
-        DespesaPlanejada paga = new DespesaPlanejada(
-            DESPESA, "Aluguel do carro", BigDecimal.TEN, HOJE.minusDays(1), USUARIO, TRANSACAO, Recorrencia.SEMANAL, null, null
-        );
+        DespesaPlanejada paga = DespesaPlanejada.reconstituida()
+            .id(DESPESA)
+            .descricao("Aluguel do carro")
+            .valor(BigDecimal.TEN)
+            .prazo(HOJE.minusDays(1))
+            .usuarioId(USUARIO)
+            .transacaoId(TRANSACAO)
+            .recorrencia(Recorrencia.SEMANAL)
+            .criar();
         when(repositorio.buscarPagaPorIdEUsuario(DESPESA, USUARIO)).thenReturn(Optional.of(paga));
         when(repositorio.buscarSucessora(DESPESA)).thenReturn(Optional.of(paga.semPagamento().proxima()));
 
@@ -403,9 +481,16 @@ class DespesaPlanejadaServiceTest {
 
     /** Uma ocorrência do aluguel semanal, {@code dias} depois de hoje. */
     private static DespesaPlanejada semanal(Long id, int dias, Long anteriorId, Long transacaoId) {
-        return new DespesaPlanejada(
-            id, "Aluguel do carro", BigDecimal.TEN, HOJE.plusDays(dias), USUARIO, transacaoId, Recorrencia.SEMANAL, null, anteriorId
-        );
+        return DespesaPlanejada.reconstituida()
+            .id(id)
+            .descricao("Aluguel do carro")
+            .valor(BigDecimal.TEN)
+            .prazo(HOJE.plusDays(dias))
+            .usuarioId(USUARIO)
+            .transacaoId(transacaoId)
+            .recorrencia(Recorrencia.SEMANAL)
+            .anteriorId(anteriorId)
+            .criar();
     }
 
     /** O que o banco faria: grava e devolve com id. */
@@ -413,11 +498,19 @@ class DespesaPlanejadaServiceTest {
         AtomicLong proximoId = new AtomicLong(100);
         when(repositorio.salvar(any())).thenAnswer(chamada -> {
             DespesaPlanejada despesa = chamada.getArgument(0);
-            return new DespesaPlanejada(
-                proximoId.getAndIncrement(), despesa.getDescricao(), despesa.getValor(), despesa.getPrazo(),
-                despesa.getUsuarioId(), despesa.getTransacaoId(), despesa.getRecorrencia(), despesa.getDiaDoVencimento(),
-                despesa.getAnteriorId()
-            );
+            return DespesaPlanejada.reconstituida()
+                .id(proximoId.getAndIncrement())
+                .descricao(despesa.getDescricao())
+                .valor(despesa.getValor())
+                .prazo(despesa.getPrazo())
+                .usuarioId(despesa.getUsuarioId())
+                .transacaoId(despesa.getTransacaoId())
+                .recorrencia(despesa.getRecorrencia())
+                .diaDoVencimento(despesa.getDiaDoVencimento())
+                .anteriorId(despesa.getAnteriorId())
+                .parcelamento(despesa.getParcelamento())
+                .etiquetas(despesa.getEtiquetas())
+                .criar();
         });
     }
 }

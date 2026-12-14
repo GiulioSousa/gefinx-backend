@@ -422,6 +422,12 @@ class PlanoDePagamentoTest {
     }
 
     private static DespesaPlanejada despesa(Long id, String descricao, String valor, LocalDate prazo) {
-        return new DespesaPlanejada(id, descricao, new BigDecimal(valor), prazo, USUARIO);
+        return DespesaPlanejada.reconstituida()
+            .id(id)
+            .descricao(descricao)
+            .valor(new BigDecimal(valor))
+            .prazo(prazo)
+            .usuarioId(USUARIO)
+            .criar();
     }
 }
