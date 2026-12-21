@@ -16,6 +16,8 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.LocalDate;
+import java.time.YearMonth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -128,6 +130,23 @@ class RelatorioTest {
         JsonNode setembro = obter("/api/relatorios/categorias?mes=2026-09");
         assertThat(setembro.get(0).get("mediaAnterior").decimalValue()).as("mercado").isEqualByComparingTo("50.00");
         assertThat(setembro.get(1).get("mediaAnterior").decimalValue()).as("lazer").isEqualByComparingTo("0");
+    }
+
+    /** A abertura cai na data de hoje: o mês de hoje não a conta como receita, mas o saldo sim. */
+    @Test
+    void aAberturaDeContaFicaForaDasReceitasEDentroDoSaldo() {
+        HttpResponse<String> resposta = enviar("POST", "/api/contas", token, "{\"nome\":\"Poupança\",\"saldoInicial\":500}");
+        assertThat(resposta.statusCode()).as(resposta.body()).isEqualTo(CRIADO);
+        YearMonth hoje = YearMonth.from(LocalDate.now());
+
+        JsonNode mes = obter("/api/relatorios/mensal?inicio=" + hoje + "&fim=" + hoje).get(0);
+        JsonNode saldo = obter("/api/saldo?dataFim=" + hoje.atEndOfMonth());
+        assertThat(mes.get("receitas").decimalValue()).isEqualByComparingTo("0");
+        assertThat(mes.get("resultado").decimalValue()).isEqualByComparingTo("0");
+        assertThat(mes.get("saldoAoFim").decimalValue()).isEqualByComparingTo(saldo.get("saldo").decimalValue());
+        assertThat(mes.get("saldoAoFim").decimalValue()).isEqualByComparingTo("1580.00");
+
+        assertThat(obter("/api/relatorios/categorias?mes=" + hoje + "&tipo=RECEITA")).isEmpty();
     }
 
     @Test

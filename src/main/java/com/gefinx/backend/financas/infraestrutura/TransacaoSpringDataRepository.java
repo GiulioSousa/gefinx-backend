@@ -42,6 +42,23 @@ public interface TransacaoSpringDataRepository extends JpaRepository<TransacaoJp
     );
 
     @Query("""
+        SELECT extract(year from t.dataTransacao), extract(month from t.dataTransacao), sum(t.valor)
+          FROM TransacaoJpaEntity t
+         WHERE t.usuarioId = :usuarioId
+           AND t.categoriaId = :categoriaId
+           AND t.tipo = :receita
+           AND t.dataTransacao BETWEEN :inicio AND :fim
+         GROUP BY extract(year from t.dataTransacao), extract(month from t.dataTransacao)
+        """)
+    List<Object[]> somarReceitasPorMesNaCategoria(
+        @Param("usuarioId") Long usuarioId,
+        @Param("categoriaId") Long categoriaId,
+        @Param("inicio") LocalDate inicio,
+        @Param("fim") LocalDate fim,
+        @Param("receita") TipoTransacao receita
+    );
+
+    @Query("""
         SELECT t.categoriaId, sum(t.valor)
           FROM TransacaoJpaEntity t
          WHERE t.usuarioId = :usuarioId

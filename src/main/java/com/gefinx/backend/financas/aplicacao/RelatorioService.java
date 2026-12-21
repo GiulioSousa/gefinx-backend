@@ -18,12 +18,20 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
  * O relatório mensal: o movimento de cada mês e o saldo com que ele terminou, e onde o dinheiro
  * de um mês foi, por categoria. Só leitura — as somas são as mesmas do saldo, agrupadas.
+ *
+ * <p><b>A receita de abertura de conta fica fora das receitas</b> ({@link ContaService#CATEGORIA_ABERTURA}),
+ * como fica fora do dízimo: é dinheiro que já se tinha, e não renda do mês. Contada, ela inflava
+ * as receitas, o resultado e a parte que sobrou do mês em que as contas foram criadas, e o fazia
+ * parecer o melhor mês. <b>No saldo ela continua</b>: o dinheiro existe, e o saldo no fim de cada
+ * mês tem de ser o mesmo do Painel. Por isso, no mês da abertura, o saldo sobe mais do que o
+ * resultado.
  */
 @Service
 public class RelatorioService {
@@ -67,16 +75,19 @@ public class RelatorioService {
         BigDecimal saldo = calcularSaldoService
             .calcular(usuarioId, new Periodo(null, inicio.atDay(1).minusDays(1)))
             .saldo();
-        Map<YearMonth, MovimentoDoMes> porMes = repositorioTransacao
-            .somarPorMes(usuarioId, new Periodo(inicio.atDay(1), fim.atEndOfMonth())).stream()
+        Periodo periodo = new Periodo(inicio.atDay(1), fim.atEndOfMonth());
+        Map<YearMonth, MovimentoDoMes> porMes = repositorioTransacao.somarPorMes(usuarioId, periodo).stream()
             .collect(Collectors.toMap(MovimentoDoMes::mes, Function.identity()));
+        Map<YearMonth, BigDecimal> aberturas = aberturasPorMes(usuarioId, periodo);
 
         List<ResumoDoMes> meses = new ArrayList<>();
         for (YearMonth mes = inicio; !mes.isAfter(fim); mes = mes.plusMonths(1)) {
             MovimentoDoMes movimento = porMes.getOrDefault(mes, MovimentoDoMes.vazio(mes));
-            BigDecimal resultado = movimento.receitas().subtract(movimento.despesas());
-            saldo = saldo.add(resultado);
-            meses.add(new ResumoDoMes(mes, movimento.receitas(), movimento.despesas(), resultado, saldo));
+            BigDecimal abertura = aberturas.getOrDefault(mes, BigDecimal.ZERO);
+            BigDecimal receitas = movimento.receitas().subtract(abertura);
+            BigDecimal resultado = receitas.subtract(movimento.despesas());
+            saldo = saldo.add(resultado).add(abertura);
+            meses.add(new ResumoDoMes(mes, receitas, movimento.despesas(), resultado, saldo));
         }
         return meses;
     }
@@ -90,6 +101,8 @@ public class RelatorioService {
      * sistema há um mês teria a média diluída por meses em que nada foi lançado. Um mês com
      * movimento e sem gasto na categoria conta como zero, porque nele o costume foi não gastar.
      * Sem nenhum mês com movimento, a média é nula.
+     *
+     * <p>A categoria da abertura de conta não aparece nas receitas, pela razão do topo da classe.
      */
     public List<TotalDaCategoria> porCategoria(Long usuarioId, YearMonth mes, TipoTransacao tipo) {
         if (tipo == TipoTransacao.TRANSFERENCIA) {
@@ -100,16 +113,20 @@ public class RelatorioService {
 
         Periodo anteriores = new Periodo(
             mes.minusMonths(MESES_DA_MEDIA).atDay(1), mes.minusMonths(1).atEndOfMonth());
-        int mesesNaMedia = repositorioTransacao.somarPorMes(usuarioId, anteriores).stream()
-            .map(MovimentoDoMes::mes)
-            .collect(Collectors.toSet())
-            .size();
+        // Um mês em que só houve a abertura de conta não conta: nele o uso ainda não tinha começado.
+        Map<YearMonth, BigDecimal> aberturasAnteriores = aberturasPorMes(usuarioId, anteriores);
+        int mesesNaMedia = (int) repositorioTransacao.somarPorMes(usuarioId, anteriores).stream()
+            .filter(movimento -> movimento.despesas().signum() > 0 || movimento.receitas()
+                .subtract(aberturasAnteriores.getOrDefault(movimento.mes(), BigDecimal.ZERO)).signum() > 0)
+            .count();
+        Optional<Long> abertura = categoriaDeAbertura(usuarioId);
         Map<Long, BigDecimal> somaAnterior = mesesNaMedia == 0 ? Map.of() : repositorioTransacao
             .somarPorCategoria(usuarioId, tipo, anteriores).stream()
             .collect(Collectors.toMap(TotalPorCategoria::categoriaId, TotalPorCategoria::total));
 
         return repositorioTransacao
             .somarPorCategoria(usuarioId, tipo, new Periodo(mes.atDay(1), mes.atEndOfMonth())).stream()
+            .filter(total -> abertura.map(id -> !id.equals(total.categoriaId())).orElse(true))
             .map(total -> new TotalDaCategoria(
                 total.categoriaId(),
                 nomes.get(total.categoriaId()),
@@ -120,6 +137,19 @@ public class RelatorioService {
             ))
             .sorted(Comparator.comparing(TotalDaCategoria::total).reversed())
             .toList();
+    }
+
+    private Optional<Long> categoriaDeAbertura(Long usuarioId) {
+        return repositorioCategoria
+            .buscarPorNomeTipoUsuario(ContaService.CATEGORIA_ABERTURA, TipoTransacao.RECEITA, usuarioId)
+            .map(Categoria::getId);
+    }
+
+    /** Vazio quando o usuário nunca abriu conta com saldo: a categoria só nasce no primeiro uso. */
+    private Map<YearMonth, BigDecimal> aberturasPorMes(Long usuarioId, Periodo periodo) {
+        return categoriaDeAbertura(usuarioId)
+            .map(id -> repositorioTransacao.somarReceitasPorMesNaCategoria(usuarioId, id, periodo))
+            .orElse(Map.of());
     }
 
     public record ResumoDoMes(

@@ -185,6 +185,18 @@ public class RepositorioTransacaoJpaAdapter implements RepositorioTransacao {
     }
 
     @Override
+    public Map<YearMonth, BigDecimal> somarReceitasPorMesNaCategoria(Long usuarioId, Long categoriaId, Periodo periodo) {
+        exigirAsDuasPontas(periodo);
+        Map<YearMonth, BigDecimal> porMes = new TreeMap<>();
+        for (Object[] linha : springDataRepository.somarReceitasPorMesNaCategoria(
+            usuarioId, categoriaId, periodo.inicio(), periodo.fim(), TipoTransacao.RECEITA
+        )) {
+            porMes.put(YearMonth.of(((Number) linha[0]).intValue(), ((Number) linha[1]).intValue()), (BigDecimal) linha[2]);
+        }
+        return porMes;
+    }
+
+    @Override
     public List<TotalPorCategoria> somarPorCategoria(Long usuarioId, TipoTransacao tipo, Periodo periodo) {
         exigirAsDuasPontas(periodo);
         return springDataRepository.somarPorCategoria(usuarioId, tipo, periodo.inicio(), periodo.fim()).stream()

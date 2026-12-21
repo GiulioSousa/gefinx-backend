@@ -1,8 +1,10 @@
 package com.gefinx.backend.financas.dominio;
 
 import java.math.BigDecimal;
+import java.time.YearMonth;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public interface RepositorioTransacao {
@@ -47,6 +49,9 @@ public interface RepositorioTransacao {
      * quem monta a série é que preenche o buraco com zero.
      */
     List<MovimentoDoMes> somarPorMes(Long usuarioId, Periodo periodo);
+
+    /** As receitas de uma categoria, mês a mês. Mês sem lançamento nela não vem. */
+    Map<YearMonth, BigDecimal> somarReceitasPorMesNaCategoria(Long usuarioId, Long categoriaId, Periodo periodo);
 
     /** O total de cada categoria do tipo, no período. Categoria sem lançamento não vem. */
     List<TotalPorCategoria> somarPorCategoria(Long usuarioId, TipoTransacao tipo, Periodo periodo);

@@ -17,6 +17,8 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -64,6 +66,47 @@ class RelatorioServiceTest {
             .containsExactly(new BigDecimal("1300"), new BigDecimal("1300"), BigDecimal.ZERO);
         assertThat(meses.get(1).resultado()).isEqualByComparingTo("0");
         assertThat(meses.get(2).resultado()).isEqualByComparingTo("-1300");
+    }
+
+    /**
+     * Janeiro teve R$ 800 de receita, dos quais R$ 300 da abertura de uma conta: no relatório a
+     * receita é 500 e o resultado 300, mas o saldo sobe os 600, porque o dinheiro existe.
+     */
+    @Test
+    void aAberturaDeContaSaiDasReceitasMasFicaNoSaldo() {
+        when(calcularSaldoService.calcular(USUARIO, new Periodo(null, LocalDate.of(2026, 12, 31))))
+            .thenReturn(new ResultadoSaldo(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("1000")));
+        Periodo janeiro = new Periodo(LocalDate.of(2027, 1, 1), LocalDate.of(2027, 1, 31));
+        when(repositorioTransacao.somarPorMes(USUARIO, janeiro)).thenReturn(List.of(
+            new MovimentoDoMes(JANEIRO, new BigDecimal("800"), new BigDecimal("200"))
+        ));
+        when(repositorioCategoria.buscarPorNomeTipoUsuario(ContaService.CATEGORIA_ABERTURA, TipoTransacao.RECEITA, USUARIO))
+            .thenReturn(Optional.of(new Categoria(9L, ContaService.CATEGORIA_ABERTURA, TipoTransacao.RECEITA, USUARIO)));
+        when(repositorioTransacao.somarReceitasPorMesNaCategoria(USUARIO, 9L, janeiro))
+            .thenReturn(Map.of(JANEIRO, new BigDecimal("300")));
+
+        ResumoDoMes mes = servico.mensal(USUARIO, JANEIRO, JANEIRO).getFirst();
+
+        assertThat(mes.receitas()).isEqualByComparingTo("500");
+        assertThat(mes.resultado()).isEqualByComparingTo("300");
+        assertThat(mes.saldoAoFim()).isEqualByComparingTo("1600");
+    }
+
+    @Test
+    void aAberturaDeContaNaoApareceNasCategoriasDeReceita() {
+        when(repositorioCategoria.buscarPorNomeTipoUsuario(ContaService.CATEGORIA_ABERTURA, TipoTransacao.RECEITA, USUARIO))
+            .thenReturn(Optional.of(new Categoria(9L, ContaService.CATEGORIA_ABERTURA, TipoTransacao.RECEITA, USUARIO)));
+        when(repositorioCategoria.listarPorUsuario(USUARIO)).thenReturn(List.of(
+            new Categoria(9L, ContaService.CATEGORIA_ABERTURA, TipoTransacao.RECEITA, USUARIO),
+            new Categoria(3L, "Trabalho", TipoTransacao.RECEITA, USUARIO)
+        ));
+        when(repositorioTransacao.somarPorCategoria(eq(USUARIO), eq(TipoTransacao.RECEITA), any())).thenReturn(List.of(
+            new TotalPorCategoria(9L, new BigDecimal("5000")),
+            new TotalPorCategoria(3L, new BigDecimal("2000"))
+        ));
+
+        assertThat(servico.porCategoria(USUARIO, JANEIRO, TipoTransacao.RECEITA))
+            .extracting(TotalDaCategoria::nome).containsExactly("Trabalho");
     }
 
     @Test
