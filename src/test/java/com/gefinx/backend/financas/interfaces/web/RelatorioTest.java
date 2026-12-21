@@ -115,6 +115,21 @@ class RelatorioTest {
         assertThat(obter("/api/relatorios/categorias?mes=2026-10")).isEmpty();
     }
 
+    /**
+     * Novembro olha agosto, setembro e outubro. Outubro não tem nada lançado, e por isso a média
+     * divide por dois: mercado (100 + 200) / 2 = 150.
+     */
+    @Test
+    void cadaCategoriaVemComAMediaDosMesesAnteriores() {
+        JsonNode novembro = obter("/api/relatorios/categorias?mes=2026-11");
+        assertThat(novembro.get(0).get("mediaAnterior").decimalValue()).isEqualByComparingTo("150.00");
+        assertThat(novembro.get(0).get("mesesNaMedia").asInt()).isEqualTo(2);
+
+        JsonNode setembro = obter("/api/relatorios/categorias?mes=2026-09");
+        assertThat(setembro.get(0).get("mediaAnterior").decimalValue()).as("mercado").isEqualByComparingTo("50.00");
+        assertThat(setembro.get(1).get("mediaAnterior").decimalValue()).as("lazer").isEqualByComparingTo("0");
+    }
+
     @Test
     void outroUsuarioNaoVeNadaDisso() {
         String outro = criarUsuarioEObterToken();

@@ -6,10 +6,12 @@ import com.gefinx.backend.financas.dominio.Periodo;
 import com.gefinx.backend.financas.dominio.RepositorioCategoria;
 import com.gefinx.backend.financas.dominio.RepositorioTransacao;
 import com.gefinx.backend.financas.dominio.TipoTransacao;
+import com.gefinx.backend.financas.dominio.TotalPorCategoria;
 import com.gefinx.backend.financas.dominio.excecoes.RelatorioInvalidoException;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -28,6 +30,9 @@ public class RelatorioService {
 
     /** Dois anos: o bastante para comparar o mesmo mês de um ano com o do anterior. */
     static final int MAXIMO_DE_MESES = 24;
+
+    /** Quantos meses antes do escolhido entram na média de cada categoria. */
+    static final int MESES_DA_MEDIA = 3;
 
     private final RepositorioTransacao repositorioTransacao;
     private final RepositorioCategoria repositorioCategoria;
@@ -76,16 +81,43 @@ public class RelatorioService {
         return meses;
     }
 
-    /** Do maior total para o menor: a pergunta é para onde foi a maior parte. */
+    /**
+     * Do maior total para o menor: a pergunta é para onde foi a maior parte.
+     *
+     * <p>Cada categoria vem com a média dela nos {@link #MESES_DA_MEDIA} meses anteriores ao
+     * escolhido, para dizer se o mês fugiu do costume. <b>A média divide pelos meses em que houve
+     * movimento</b> — qualquer receita ou despesa —, e não sempre por três: quem começou a usar o
+     * sistema há um mês teria a média diluída por meses em que nada foi lançado. Um mês com
+     * movimento e sem gasto na categoria conta como zero, porque nele o costume foi não gastar.
+     * Sem nenhum mês com movimento, a média é nula.
+     */
     public List<TotalDaCategoria> porCategoria(Long usuarioId, YearMonth mes, TipoTransacao tipo) {
         if (tipo == TipoTransacao.TRANSFERENCIA) {
             throw new RelatorioInvalidoException("Transferência não tem categoria");
         }
         Map<Long, String> nomes = repositorioCategoria.listarPorUsuario(usuarioId).stream()
             .collect(Collectors.toMap(Categoria::getId, Categoria::getNome));
+
+        Periodo anteriores = new Periodo(
+            mes.minusMonths(MESES_DA_MEDIA).atDay(1), mes.minusMonths(1).atEndOfMonth());
+        int mesesNaMedia = repositorioTransacao.somarPorMes(usuarioId, anteriores).stream()
+            .map(MovimentoDoMes::mes)
+            .collect(Collectors.toSet())
+            .size();
+        Map<Long, BigDecimal> somaAnterior = mesesNaMedia == 0 ? Map.of() : repositorioTransacao
+            .somarPorCategoria(usuarioId, tipo, anteriores).stream()
+            .collect(Collectors.toMap(TotalPorCategoria::categoriaId, TotalPorCategoria::total));
+
         return repositorioTransacao
             .somarPorCategoria(usuarioId, tipo, new Periodo(mes.atDay(1), mes.atEndOfMonth())).stream()
-            .map(total -> new TotalDaCategoria(total.categoriaId(), nomes.get(total.categoriaId()), total.total()))
+            .map(total -> new TotalDaCategoria(
+                total.categoriaId(),
+                nomes.get(total.categoriaId()),
+                total.total(),
+                mesesNaMedia == 0 ? null : somaAnterior.getOrDefault(total.categoriaId(), BigDecimal.ZERO)
+                    .divide(BigDecimal.valueOf(mesesNaMedia), 2, RoundingMode.HALF_UP),
+                mesesNaMedia
+            ))
             .sorted(Comparator.comparing(TotalDaCategoria::total).reversed())
             .toList();
     }
@@ -99,6 +131,13 @@ public class RelatorioService {
     ) {
     }
 
-    public record TotalDaCategoria(Long categoriaId, String nome, BigDecimal total) {
+    /** {@code mediaAnterior} é nula quando {@code mesesNaMedia} é zero. */
+    public record TotalDaCategoria(
+        Long categoriaId,
+        String nome,
+        BigDecimal total,
+        BigDecimal mediaAnterior,
+        int mesesNaMedia
+    ) {
     }
 }

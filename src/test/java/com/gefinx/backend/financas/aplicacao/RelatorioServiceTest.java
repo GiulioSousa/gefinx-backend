@@ -97,6 +97,37 @@ class RelatorioServiceTest {
         List<TotalDaCategoria> totais = servico.porCategoria(USUARIO, JANEIRO, TipoTransacao.DESPESA);
 
         assertThat(totais).extracting(TotalDaCategoria::nome).containsExactly("Mercado", "Lazer");
+        assertThat(totais.getFirst().mediaAnterior()).as("sem movimento antes, sem média").isNull();
+        assertThat(totais.getFirst().mesesNaMedia()).isZero();
+    }
+
+    @Test
+    void aMediaDivideSoPelosMesesComMovimento() {
+        when(repositorioCategoria.listarPorUsuario(USUARIO)).thenReturn(List.of(
+            new Categoria(7L, "Lazer", TipoTransacao.DESPESA, USUARIO),
+            new Categoria(8L, "Mercado", TipoTransacao.DESPESA, USUARIO)
+        ));
+        Periodo anteriores = new Periodo(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 12, 31));
+        // Outubro sem nada lançado: a média de três meses divide por dois.
+        when(repositorioTransacao.somarPorMes(USUARIO, anteriores)).thenReturn(List.of(
+            new MovimentoDoMes(YearMonth.of(2026, 11), new BigDecimal("1000"), new BigDecimal("300")),
+            new MovimentoDoMes(YearMonth.of(2026, 12), BigDecimal.ZERO, new BigDecimal("101"))
+        ));
+        when(repositorioTransacao.somarPorCategoria(USUARIO, TipoTransacao.DESPESA, anteriores)).thenReturn(List.of(
+            new TotalPorCategoria(8L, new BigDecimal("401"))
+        ));
+        when(repositorioTransacao.somarPorCategoria(USUARIO, TipoTransacao.DESPESA,
+            new Periodo(JANEIRO.atDay(1), JANEIRO.atEndOfMonth()))).thenReturn(List.of(
+            new TotalPorCategoria(7L, new BigDecimal("50")),
+            new TotalPorCategoria(8L, new BigDecimal("200"))
+        ));
+
+        List<TotalDaCategoria> totais = servico.porCategoria(USUARIO, JANEIRO, TipoTransacao.DESPESA);
+
+        assertThat(totais.get(0).nome()).isEqualTo("Mercado");
+        assertThat(totais.get(0).mediaAnterior()).isEqualByComparingTo("200.50");
+        assertThat(totais.get(0).mesesNaMedia()).isEqualTo(2);
+        assertThat(totais.get(1).mediaAnterior()).as("sem gasto antes, a média é zero").isEqualByComparingTo("0");
     }
 
     @Test
