@@ -31,9 +31,9 @@ import java.util.List;
  * <p><b>O dízimo</b> aparece em dois lugares. Em {@code itens}, cada mês com restante, com
  * {@code id} nulo e {@code dizimo} com o mês ("2026-12"): vem à frente das despesas, é o
  * primeiro a ser coberto pelo saldo, e o {@code porDia} dele é sempre nulo, porque ele não tem
- * meta própria. Em {@code dizimos}, o detalhe — o mês de hoje sempre, quitado ou não, e os
- * anteriores com restante —, com a conta inteira e as frações pagas. Vazio quando o dízimo não
- * está ativo.
+ * meta própria. Em {@code dizimos}, o detalhe do mês de hoje, quitado ou não, com a conta inteira
+ * e as frações pagas. Vazio quando o dízimo não está ativo. Só o mês de hoje aparece: o que um
+ * mês deixa de pagar passa para o seguinte, e chega ao de hoje como {@code anterior}.
  */
 public record RespostaPlanejamento(
     LocalDate hoje,
@@ -79,7 +79,10 @@ public record RespostaPlanejamento(
     ) {
     }
 
-    /** Um mês de dízimo: receitas − deduções = base, e 10% dela é o devido. */
+    /**
+     * Um mês de dízimo: receitas − deduções = base, e 10% dela é o devido. O {@code restante} é o
+     * devido mais o {@code anterior}, o que os meses passados deixaram de pagar, menos o pago.
+     */
     public record Dizimo(
         String mes,
         String descricao,
@@ -88,6 +91,7 @@ public record RespostaPlanejamento(
         BigDecimal deducoes,
         BigDecimal base,
         BigDecimal devido,
+        BigDecimal anterior,
         BigDecimal pago,
         BigDecimal restante,
         List<Fracao> pagamentos
@@ -152,6 +156,7 @@ public record RespostaPlanejamento(
             dizimo.deducoes(),
             dizimo.base(),
             dizimo.devido(),
+            dizimo.anterior(),
             dizimo.pago(),
             dizimo.restante(),
             dizimo.pagamentos().stream()

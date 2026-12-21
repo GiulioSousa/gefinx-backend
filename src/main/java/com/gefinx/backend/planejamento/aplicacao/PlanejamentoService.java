@@ -100,9 +100,10 @@ public class PlanejamentoService {
             .filter(receita -> !contasDeFora.contains(receita.contaId()))
             .toList());
 
+        // Só o mês de hoje: os anteriores já passaram o que deviam para ele.
         YearMonth mesDeHoje = YearMonth.from(hoje);
         List<DizimoDoMes> dizimos = dizimoService.meses(usuarioId).stream()
-            .filter(dizimo -> dizimo.mes().equals(mesDeHoje) || !dizimo.quitado())
+            .filter(dizimo -> dizimo.mes().equals(mesDeHoje))
             .toList();
 
         return PlanoDePagamento.calcular(

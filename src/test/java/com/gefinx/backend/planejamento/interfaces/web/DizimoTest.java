@@ -200,6 +200,32 @@ class DizimoTest {
     }
 
     @Test
+    void oRestanteDoMesPassadoSomaAoDeHoje() {
+        String passado = YearMonth.from(hoje).minusMonths(1).toString();
+        lancarEm("RECEITA", trabalho, "1000.00", YearMonth.from(hoje).minusMonths(1).atDay(1));
+        enviar("PUT", "/api/planejamento/dizimo", token,
+            "{\"inicio\":\"" + passado + "\",\"categoriasDeduzidas\":[" + combustivel + "]}");
+
+        JsonNode plano = obter("/api/planejamento");
+        assertThat(plano.get("dizimos")).hasSize(1);
+        JsonNode dizimo = plano.get("dizimos").get(0);
+        assertThat(dizimo.get("mes").asString()).isEqualTo(mes);
+        assertThat(dizimo.get("anterior").decimalValue()).isEqualByComparingTo("100.00");
+        assertThat(dizimo.get("devido").decimalValue()).isEqualByComparingTo("170.00");
+        assertThat(dizimo.get("restante").decimalValue()).isEqualByComparingTo("270.00");
+
+        JsonNode item = itemDoDizimo(plano);
+        assertThat(item.get("valor").decimalValue()).isEqualByComparingTo("270.00");
+        assertThat(item.get("prazo").asString()).isEqualTo(YearMonth.from(hoje).atEndOfMonth().toString());
+        for (JsonNode outro : plano.get("itens")) {
+            assertThat(outro.get("dizimo").isNull() || mes.equals(outro.get("dizimo").asString())).isTrue();
+        }
+
+        pagar("270.00");
+        assertThat(restante()).isEqualByComparingTo("0");
+    }
+
+    @Test
     void desativarTiraODizimoDoPlano() {
         ativar();
         pagar("20.00");
@@ -247,9 +273,13 @@ class DizimoTest {
     }
 
     private String lancar(String tipo, long categoriaId, String valor) {
+        return lancarEm(tipo, categoriaId, valor, hoje);
+    }
+
+    private String lancarEm(String tipo, long categoriaId, String valor, LocalDate data) {
         HttpResponse<String> resposta = enviar("POST", "/api/transacoes", token,
             "{\"descricao\":\"Lançamento\",\"valor\":" + valor + ",\"tipo\":\"" + tipo + "\",\"categoriaId\":"
-                + categoriaId + ",\"contaId\":" + banco + ",\"dataTransacao\":\"" + hoje + "\"}");
+                + categoriaId + ",\"contaId\":" + banco + ",\"dataTransacao\":\"" + data + "\"}");
         assertThat(resposta.statusCode()).as(resposta.body()).isEqualTo(CRIADO);
         return resposta.body();
     }

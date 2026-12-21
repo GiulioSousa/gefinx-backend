@@ -91,9 +91,77 @@ class DizimoDoMesTest {
         assertThat(meses).extracting(DizimoDoMes::mes).containsExactly(DEZEMBRO, JANEIRO);
         assertThat(meses.get(0).receitas()).isEqualByComparingTo("2500.00");
         assertThat(meses.get(0).devido()).isEqualByComparingTo("220.00");
-        assertThat(meses.get(0).restante()).isEqualByComparingTo("120.00");
         assertThat(meses.get(1).devido()).isEqualByComparingTo("80.00");
         assertThat(meses.get(1).pagamentos()).isEmpty();
+    }
+
+    @Test
+    void oQueNaoFoiPagoPassaParaOMesSeguinte() {
+        List<Lancamento> receitas = List.of(
+            lancamento(1L, "2200.00", LocalDate.of(2026, 12, 5)),
+            lancamento(2L, "800.00", LocalDate.of(2027, 1, 2))
+        );
+
+        List<DizimoDoMes> meses = DizimoDoMes.calcularMeses(
+            DEZEMBRO, LocalDate.of(2027, 1, 15), receitas, List.of(),
+            Map.of(DEZEMBRO, List.of(fracao(9L, "100.00")), JANEIRO, List.of(fracao(10L, "50.00")))
+        );
+
+        DizimoDoMes dezembro = meses.get(0);
+        assertThat(dezembro.anterior()).isEqualByComparingTo("0");
+        assertThat(dezembro.levado()).isEqualByComparingTo("120.00");
+        assertThat(dezembro.restante()).isEqualByComparingTo("0");
+        assertThat(dezembro.quitado()).isTrue();
+
+        DizimoDoMes janeiro = meses.get(1);
+        assertThat(janeiro.anterior()).isEqualByComparingTo("120.00");
+        assertThat(janeiro.restante()).isEqualByComparingTo("150.00");
+        assertThat(janeiro.levado()).isEqualByComparingTo("0");
+        assertThat(janeiro.getValor()).isEqualByComparingTo("150.00");
+    }
+
+    @Test
+    void oAcumuladoAtravessaVariosMeses() {
+        YearMonth novembro = YearMonth.of(2026, 11);
+        List<Lancamento> receitas = List.of(
+            lancamento(1L, "1000.00", LocalDate.of(2026, 11, 5)),
+            lancamento(2L, "1000.00", LocalDate.of(2026, 12, 5)),
+            lancamento(3L, "1000.00", LocalDate.of(2027, 1, 5))
+        );
+
+        List<DizimoDoMes> meses = DizimoDoMes.calcularMeses(
+            novembro, LocalDate.of(2027, 1, 15), receitas, List.of(), Map.of());
+
+        assertThat(meses).extracting(DizimoDoMes::levado)
+            .usingElementComparator(BigDecimal::compareTo)
+            .containsExactly(valor("100.00"), valor("200.00"), BigDecimal.ZERO);
+        assertThat(meses.get(2).restante()).isEqualByComparingTo("300.00");
+    }
+
+    @Test
+    void ofertaNoMesNaoAbateOSeguinte() {
+        List<Lancamento> receitas = List.of(
+            lancamento(1L, "1000.00", LocalDate.of(2026, 12, 5)),
+            lancamento(2L, "1000.00", LocalDate.of(2027, 1, 5))
+        );
+
+        List<DizimoDoMes> meses = DizimoDoMes.calcularMeses(
+            DEZEMBRO, LocalDate.of(2027, 1, 15), receitas, List.of(),
+            Map.of(DEZEMBRO, List.of(fracao(9L, "250.00")))
+        );
+
+        assertThat(meses.get(0).levado()).isEqualByComparingTo("0");
+        assertThat(meses.get(1).anterior()).isEqualByComparingTo("0");
+        assertThat(meses.get(1).restante()).isEqualByComparingTo("100.00");
+    }
+
+    @Test
+    void pagarOAcumuladoNoMesDeHojeQuita() {
+        DizimoDoMes janeiro = DizimoDoMes.calcular(
+            JANEIRO, valor("1000.00"), BigDecimal.ZERO, valor("120.00"), List.of(fracao(9L, "220.00")));
+
+        assertThat(janeiro.restante()).isEqualByComparingTo("0");
+        assertThat(janeiro.quitado()).isTrue();
     }
 
     @Test
