@@ -23,7 +23,16 @@ automaticamente a cada release.
 
 <!-- versoes:inicio -->
 
-Versão atual: **0.3.0**. Histórico completo no [CHANGELOG](CHANGELOG.md).
+Versão atual: **0.4.0**. Histórico completo no [CHANGELOG](CHANGELOG.md).
+
+### 0.4.0 — 23/12/2026
+
+**Funcionalidades**
+
+- **financas:** tira a abertura de conta das receitas do relatorio
+- **financas:** traz a media dos meses anteriores em cada categoria
+- **planejamento:** leva o dizimo nao pago para o mes seguinte
+- **planejamento:** projeta o mes e conta a pontualidade e o dizimo por mes
 
 ### 0.3.0 — 04/12/2026
 
@@ -62,23 +71,6 @@ dia. Traz a migration `V18` e muda a resposta de `/api/planejamento`: requer o f
 - **db:** cria a tabela das categorias do custo diario
 - **planejamento:** calcula a media do custo diario pelos dias com gasto
 - **planejamento:** soma o custo diario a meta e a faz acompanhar cada lancamento
-
-### 0.1.0 — 09/11/2026
-
-Primeira versão marcada do GeFinX. Reúne a base construída até aqui: API REST multiusuário em
-Spring Boot 4 organizada por bounded context, PostgreSQL com credenciais separadas para migração e
-execução, e o planejamento de despesas com meta diária de ganhos.
-
-**Funcionalidades**
-
-- **usuarios:** login por nome de usuário com JWT, troca de senha, encerramento de todas as sessões e limite de tentativas por conta e por origem
-- **financas:** contas com saldo individual e consolidado, transferência entre contas e bloqueio de saldo negativo em qualquer dia
-- **transacoes:** listagem paginada e filtrável, com o tipo da transação amarrado ao da categoria
-- **saldo:** recorte do saldo por período com `dataInicio` e `dataFim`
-- **planejamento:** despesas planejadas com meta diária de ganhos, pagamento que lança a transação, recorrência semanal ou mensal, parcelamento, etiquetas, feriados e dias sem trabalho
-- **financas:** relatório mensal de receitas, despesas e categorias
-- **db:** roles separadas para o Flyway e para a aplicação, índices e restrições de integridade no banco
-- **operacao:** health check em porta própria, trilha de auditoria e formato uniforme de erro
 
 <!-- versoes:fim -->
 
