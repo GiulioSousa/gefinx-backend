@@ -10,6 +10,7 @@ import com.gefinx.backend.planejamento.interfaces.web.dto.RespostaDespesaPaga;
 import com.gefinx.backend.planejamento.interfaces.web.dto.RespostaDespesaPlanejada;
 import com.gefinx.backend.planejamento.interfaces.web.dto.RespostaPagamento;
 import com.gefinx.backend.planejamento.interfaces.web.dto.RespostaPagina;
+import com.gefinx.backend.planejamento.interfaces.web.dto.RespostaPontualidade;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -56,6 +57,17 @@ public class DespesaPlanejadaController {
             despesaPlanejadaService.listarPagas(UsuarioAutenticado.obterId(), pagina, tamanho),
             RespostaDespesaPaga::apartirDoDominio
         );
+    }
+
+    /** As planejadas com prazo nos últimos {@code meses} meses, contando o de hoje: no prazo, com atraso ou vencidas. */
+    @GetMapping("/pontualidade")
+    public RespostaPontualidade pontualidade(
+        @RequestParam(defaultValue = "12")
+        @Min(value = 1, message = "O período deve ter no mínimo 1 mês")
+        @Max(value = 24, message = "O período deve ter no máximo 24 meses") int meses
+    ) {
+        return RespostaPontualidade.apartirDoDominio(
+            despesaPlanejadaService.pontualidade(UsuarioAutenticado.obterId(), meses));
     }
 
     @PostMapping

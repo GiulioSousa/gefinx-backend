@@ -138,6 +138,16 @@ public record DizimoDoMes(
             .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
+    /** O mesmo mês com mais {@code valor} de receita: quanto ele passaria a dever. */
+    public DizimoDoMes comMaisReceita(BigDecimal valor) {
+        return calcular(mes, receitas.add(valor), deducoes, anterior, pagamentos);
+    }
+
+    /** O que se pagou acima do devido somado ao anterior. Não abate o mês seguinte. */
+    public BigDecimal oferta() {
+        return pago.subtract(devido).subtract(anterior).max(BigDecimal.ZERO);
+    }
+
     public boolean quitado() {
         return restante.signum() == 0;
     }

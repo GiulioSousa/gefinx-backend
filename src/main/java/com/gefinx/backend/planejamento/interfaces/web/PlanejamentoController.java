@@ -7,6 +7,7 @@ import com.gefinx.backend.planejamento.interfaces.web.dto.RequisicaoContasDeFora
 import com.gefinx.backend.planejamento.interfaces.web.dto.RespostaCategoriaDoPlanejamento;
 import com.gefinx.backend.planejamento.interfaces.web.dto.RespostaContaDoPlanejamento;
 import com.gefinx.backend.planejamento.interfaces.web.dto.RespostaPlanejamento;
+import com.gefinx.backend.planejamento.interfaces.web.dto.RespostaProjecao;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -30,6 +31,12 @@ public class PlanejamentoController {
     @GetMapping
     public RespostaPlanejamento plano() {
         return RespostaPlanejamento.apartirDoPlano(planejamentoService.montar(UsuarioAutenticado.obterId()));
+    }
+
+    /** Com quanto o mês de hoje deve terminar, para a tela de Relatórios. */
+    @GetMapping("/projecao")
+    public RespostaProjecao projecao() {
+        return RespostaProjecao.apartirDoDominio(planejamentoService.projetar(UsuarioAutenticado.obterId()));
     }
 
     /** Todas as contas, cada uma dizendo se entra — é a lista que a tela mostra para marcar. */

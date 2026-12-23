@@ -26,6 +26,9 @@ public interface RepositorioDespesaPlanejada {
      */
     Pagina<DespesaPlanejada> listarPagasPorUsuario(Long usuarioId, int pagina, int tamanho);
 
+    /** As pagas com prazo de {@code inicio} a {@code fim}, inclusive, seja qual for o dia do pagamento. */
+    List<DespesaPlanejada> listarPagasComPrazoEntre(Long usuarioId, LocalDate inicio, LocalDate fim);
+
     /**
      * As pendentes que se repetem e vencem até {@code limite}, por id, travadas até o fim da
      * transação: duas leituras do plano ao mesmo tempo esperam uma pela outra, e a segunda

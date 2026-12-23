@@ -58,6 +58,13 @@ public class RepositorioDespesaPlanejadaJpaAdapter implements RepositorioDespesa
     }
 
     @Override
+    public List<DespesaPlanejada> listarPagasComPrazoEntre(Long usuarioId, LocalDate inicio, LocalDate fim) {
+        return springDataRepository.findByUsuarioIdAndTransacaoIdIsNotNullAndPrazoBetween(usuarioId, inicio, fim).stream()
+            .map(DespesaPlanejadaJpaEntity::paraDominio)
+            .toList();
+    }
+
+    @Override
     public List<DespesaPlanejada> travarQueSeRepetemAte(Long usuarioId, LocalDate limite) {
         return springDataRepository.travarQueSeRepetemAte(usuarioId, limite).stream()
             .map(DespesaPlanejadaJpaEntity::paraDominio)

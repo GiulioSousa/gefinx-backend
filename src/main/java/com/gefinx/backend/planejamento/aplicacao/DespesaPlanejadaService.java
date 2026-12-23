@@ -6,6 +6,7 @@ import com.gefinx.backend.planejamento.dominio.DespesaPlanejada;
 import com.gefinx.backend.planejamento.dominio.FonteDeSaldo;
 import com.gefinx.backend.planejamento.dominio.PagamentoLancado;
 import com.gefinx.backend.planejamento.dominio.Pagina;
+import com.gefinx.backend.planejamento.dominio.Pontualidade;
 import com.gefinx.backend.planejamento.dominio.Recorrencia;
 import com.gefinx.backend.planejamento.dominio.RegistroDePagamento;
 import com.gefinx.backend.planejamento.dominio.RepositorioDespesaPlanejada;
@@ -20,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -93,14 +95,34 @@ public class DespesaPlanejadaService {
      */
     public Pagina<DespesaPaga> listarPagas(Long usuarioId, int pagina, int tamanho) {
         Pagina<DespesaPlanejada> pagas = repositorio.listarPagasPorUsuario(usuarioId, pagina, tamanho);
-        List<Long> transacaoIds = pagas.itens().stream().map(DespesaPlanejada::getTransacaoId).toList();
+        return new Pagina<>(comOsPagamentos(usuarioId, pagas.itens()), pagas.pagina(), pagas.tamanho(), pagas.totalItens());
+    }
+
+    /**
+     * As planejadas com prazo nos últimos {@code meses} meses do calendário, contando o de hoje:
+     * pagas no prazo, com atraso, ou vencidas e ainda por pagar. As pendentes que não venceram
+     * ficam de fora, porque ainda não são uma coisa nem outra.
+     */
+    @Transactional
+    public Pontualidade pontualidade(Long usuarioId, int meses) {
+        LocalDate hoje = LocalDate.now(relogio);
+        LocalDate inicio = YearMonth.from(hoje).minusMonths(meses - 1L).atDay(1);
+        LocalDate fim = YearMonth.from(hoje).atEndOfMonth();
+
+        List<DespesaPlanejada> vencidas = listar(usuarioId).stream()
+            .filter(despesa -> despesa.getPrazo().isBefore(hoje) && !despesa.getPrazo().isBefore(inicio))
+            .toList();
+        return Pontualidade.calcular(
+            comOsPagamentos(usuarioId, repositorio.listarPagasComPrazoEntre(usuarioId, inicio, fim)), vencidas);
+    }
+
+    private List<DespesaPaga> comOsPagamentos(Long usuarioId, List<DespesaPlanejada> pagas) {
+        List<Long> transacaoIds = pagas.stream().map(DespesaPlanejada::getTransacaoId).toList();
         Map<Long, PagamentoLancado> pagamentos = fonteDeSaldo.pagamentos(usuarioId, transacaoIds).stream()
             .collect(Collectors.toMap(PagamentoLancado::transacaoId, Function.identity()));
-
-        List<DespesaPaga> itens = pagas.itens().stream()
+        return pagas.stream()
             .map(despesa -> new DespesaPaga(despesa, Optional.ofNullable(pagamentos.get(despesa.getTransacaoId()))))
             .toList();
-        return new Pagina<>(itens, pagas.pagina(), pagas.tamanho(), pagas.totalItens());
     }
 
     @Transactional

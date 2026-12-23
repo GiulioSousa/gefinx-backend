@@ -787,6 +787,53 @@ class PlanejamentoTest {
         return objectMapper.readTree(resposta.body()).get("erros").propertyNames().iterator().next();
     }
 
+    /**
+     * 1.300 de saldo e 70 agendados para o fim do mês, menos os 100 que vencem hoje. A de 5.000 é do
+     * mês que vem. No último dia do mês os 70 já são saldo, e a soma é a mesma.
+     */
+    @Test
+    void aProjecaoContaOAgendadoESoAsPlanejadasDoMes() {
+        LocalDate fimDoMes = hoje.withDayOfMonth(hoje.lengthOfMonth());
+        receber(banco, "70.00", fimDoMes);
+        criarDespesa("Luz", "100.00", hoje);
+        criarDespesa("Cartão", "5000.00", fimDoMes.plusDays(5));
+
+        JsonNode projecao = obter("/api/planejamento/projecao");
+
+        assertThat(projecao.get("fim").asString()).isEqualTo(fimDoMes.toString());
+        assertThat(projecao.get("saldoAtual").decimalValue().add(projecao.get("agendado").decimalValue()))
+            .isEqualByComparingTo("1370.00");
+        assertThat(projecao.get("planejadas").decimalValue()).isEqualByComparingTo("100.00");
+        assertThat(projecao.get("semNovasReceitas").decimalValue()).isEqualByComparingTo("1270.00");
+        assertThat(projecao.get("comAMeta").decimalValue())
+            .isEqualByComparingTo(new java.math.BigDecimal("1270.00").add(projecao.get("ganho").decimalValue()));
+    }
+
+    /** Paga no dia, paga três dias depois, vencida ontem; a de daqui a cinco dias ainda não conta. */
+    @Test
+    void aPontualidadeContaAsPagasEAsVencidas() {
+        long noDia = criarDespesa("Luz", "50.00", hoje);
+        long atrasada = criarDespesa("Água", "40.00", hoje.minusDays(3));
+        criarDespesa("Internet", "30.00", hoje.minusDays(1));
+        criarDespesa("Cartão", "90.00", hoje.plusDays(5));
+        assertThat(pagar(noDia, banco, categoriaDespesa, "50.00").statusCode()).isEqualTo(CRIADO);
+        assertThat(pagar(atrasada, banco, categoriaDespesa, "40.00").statusCode()).isEqualTo(CRIADO);
+
+        JsonNode pontualidade = obter("/api/despesas-planejadas/pontualidade?meses=12");
+
+        JsonNode total = pontualidade.get("total");
+        assertThat(total.get("noPrazo").asInt()).isEqualTo(1);
+        assertThat(total.get("comAtraso").asInt()).isEqualTo(1);
+        assertThat(total.get("vencidas").asInt()).isEqualTo(1);
+        assertThat(total.get("diasDeAtraso").asInt()).isEqualTo(3);
+        assertThat(pontualidade.get("etiquetas")).hasSize(1);
+        assertThat(pontualidade.get("etiquetas").get(0).get("etiquetaId").isNull()).isTrue();
+
+        assertThat(obter("/api/despesas-planejadas/pontualidade", criarUsuarioEObterToken()).get("etiquetas")).isEmpty();
+        assertThat(enviar("GET", "/api/despesas-planejadas/pontualidade?meses=25", token, null).statusCode())
+            .isEqualTo(REQUISICAO_INVALIDA);
+    }
+
     private HttpResponse<String> desfazer(long despesa, String tokenUsado) {
         return enviar("DELETE", "/api/despesas-planejadas/" + despesa + "/pagamento", tokenUsado, null);
     }

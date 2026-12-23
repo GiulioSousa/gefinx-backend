@@ -225,6 +225,30 @@ class DizimoTest {
         assertThat(restante()).isEqualByComparingTo("0");
     }
 
+    /** O mês passado leva os 100 que não pagou; o de hoje deve 170 + 100, e os 300 pagos passam 30. */
+    @Test
+    void oHistoricoContaCadaMesDesdeOInicio() {
+        assertThat(obter("/api/planejamento/dizimo/historico")).isEmpty();
+
+        String passado = YearMonth.from(hoje).minusMonths(1).toString();
+        lancarEm("RECEITA", trabalho, "1000.00", YearMonth.from(hoje).minusMonths(1).atDay(1));
+        enviar("PUT", "/api/planejamento/dizimo", token,
+            "{\"inicio\":\"" + passado + "\",\"categoriasDeduzidas\":[" + combustivel + "]}");
+        pagar("300.00");
+
+        JsonNode historico = obter("/api/planejamento/dizimo/historico");
+        assertThat(historico).hasSize(2);
+        assertThat(historico.get(0).get("mes").asString()).isEqualTo(passado);
+        assertThat(historico.get(0).get("devido").decimalValue()).isEqualByComparingTo("100.00");
+        assertThat(historico.get(0).get("levado").decimalValue()).isEqualByComparingTo("100.00");
+        assertThat(historico.get(0).get("restante").decimalValue()).isEqualByComparingTo("0");
+        assertThat(historico.get(1).get("mes").asString()).isEqualTo(mes);
+        assertThat(historico.get(1).get("anterior").decimalValue()).isEqualByComparingTo("100.00");
+        assertThat(historico.get(1).get("pago").decimalValue()).isEqualByComparingTo("300.00");
+        assertThat(historico.get(1).get("oferta").decimalValue()).isEqualByComparingTo("30.00");
+        assertThat(historico.get(1).get("levado").decimalValue()).isEqualByComparingTo("0");
+    }
+
     @Test
     void desativarTiraODizimoDoPlano() {
         ativar();

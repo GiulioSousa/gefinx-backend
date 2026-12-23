@@ -6,6 +6,7 @@ import com.gefinx.backend.planejamento.aplicacao.PlanejamentoService;
 import com.gefinx.backend.planejamento.interfaces.web.dto.RequisicaoDizimo;
 import com.gefinx.backend.planejamento.interfaces.web.dto.RequisicaoPagamento;
 import com.gefinx.backend.planejamento.interfaces.web.dto.RespostaDizimo;
+import com.gefinx.backend.planejamento.interfaces.web.dto.RespostaDizimoDoHistorico;
 import com.gefinx.backend.planejamento.interfaces.web.dto.RespostaPagamento;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -21,11 +22,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.YearMonth;
+import java.util.List;
 import java.util.Set;
 
 /**
- * A configuração e as frações do dízimo. O valor de cada mês não tem rota própria: vem em
- * {@code GET /api/planejamento}, junto do plano que ele disputa.
+ * A configuração e as frações do dízimo. O valor do mês de hoje, com as frações, vem em
+ * {@code GET /api/planejamento}, junto do plano que ele disputa; aqui fica o histórico, mês a mês.
  */
 @RestController
 @RequestMapping("/api/planejamento/dizimo")
@@ -42,6 +44,14 @@ public class DizimoController {
     @GetMapping
     public RespostaDizimo configuracao() {
         return configuracao(UsuarioAutenticado.obterId());
+    }
+
+    /** Do início escolhido até o mês de hoje, em ordem. Vazio quando o dízimo não está ativo. */
+    @GetMapping("/historico")
+    public List<RespostaDizimoDoHistorico> historico() {
+        return dizimoService.meses(UsuarioAutenticado.obterId()).stream()
+            .map(RespostaDizimoDoHistorico::apartirDoDominio)
+            .toList();
     }
 
     @PutMapping

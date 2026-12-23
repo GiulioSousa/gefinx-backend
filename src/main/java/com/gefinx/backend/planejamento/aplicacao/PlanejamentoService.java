@@ -8,6 +8,7 @@ import com.gefinx.backend.planejamento.dominio.DizimoDoMes;
 import com.gefinx.backend.planejamento.dominio.FonteDeSaldo;
 import com.gefinx.backend.planejamento.dominio.Lancamento;
 import com.gefinx.backend.planejamento.dominio.PlanoDePagamento;
+import com.gefinx.backend.planejamento.dominio.ProjecaoDoMes;
 import com.gefinx.backend.planejamento.dominio.RepositorioCategoriasDoCustoDiario;
 import com.gefinx.backend.planejamento.dominio.RepositorioContasDeFora;
 import com.gefinx.backend.planejamento.dominio.RepositorioDespesaPlanejada;
@@ -110,6 +111,21 @@ public class PlanejamentoService {
             hoje, saldoAtual, saldoAtual.add(gastoDeHojeNoCusto), receitasDeHoje, custoDiario,
             repositorioDespesa.listarPendentesPorUsuario(usuarioId), dizimos, calendario
         );
+    }
+
+    /**
+     * Com quanto o mês deve terminar, a partir do mesmo plano que a tela de Planejamento mostra: a
+     * meta, o dízimo e o gasto do dia a dia são os de lá. O agendado é a diferença entre o saldo no
+     * fim do mês e o de hoje, e assim traz junto o que uma transferência agendada leva para uma
+     * conta de fora.
+     */
+    public ProjecaoDoMes projetar(Long usuarioId) {
+        PlanoDePagamento plano = montar(usuarioId);
+        LocalDate fimDoMes = YearMonth.from(plano.hoje()).atEndOfMonth();
+        BigDecimal agendado = fonteDeSaldo
+            .saldoAte(usuarioId, fimDoMes, repositorioContasDeFora.listarPorUsuario(usuarioId))
+            .subtract(plano.saldoAtual());
+        return ProjecaoDoMes.calcular(plano, agendado, calendarioService.doUsuario(usuarioId));
     }
 
     /** As despesas das categorias escolhidas, da janela até hoje, sem as de fora e sem pagamento de planejada. */

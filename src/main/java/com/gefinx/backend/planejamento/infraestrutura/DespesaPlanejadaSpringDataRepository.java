@@ -20,6 +20,10 @@ public interface DespesaPlanejadaSpringDataRepository extends JpaRepository<Desp
 
     Page<DespesaPlanejadaJpaEntity> findByUsuarioIdAndTransacaoIdIsNotNull(Long usuarioId, Pageable paginacao);
 
+    List<DespesaPlanejadaJpaEntity> findByUsuarioIdAndTransacaoIdIsNotNullAndPrazoBetween(
+        Long usuarioId, LocalDate inicio, LocalDate fim
+    );
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
         SELECT d FROM DespesaPlanejadaJpaEntity d
