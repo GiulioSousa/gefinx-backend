@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.4.0](https://github.com/GiulioSousa/gefinx-backend/compare/v0.3.0...v0.4.0) (2026-12-23)
+
+
+### Funcionalidades
+
+* **financas:** tira a abertura de conta das receitas do relatorio ([9ba06ca](https://github.com/GiulioSousa/gefinx-backend/commit/9ba06ca8b53b42acc82317268abc6b4277e0865c))
+* **financas:** traz a media dos meses anteriores em cada categoria ([0959509](https://github.com/GiulioSousa/gefinx-backend/commit/09595091d3bd5cc87f4f35f8b3841c1a17f8414a))
+* **planejamento:** leva o dizimo nao pago para o mes seguinte ([5f9508a](https://github.com/GiulioSousa/gefinx-backend/commit/5f9508afcb3a25662e1c001deeea89612a2392e1))
+* **planejamento:** projeta o mes e conta a pontualidade e o dizimo por mes ([47ae565](https://github.com/GiulioSousa/gefinx-backend/commit/47ae56515d4945702f3dcd1ee35c241c711f765d))
+
 ## [0.3.0](https://github.com/GiulioSousa/gefinx-backend/compare/v0.2.0...v0.3.0) (2026-12-04)
 
 Etiquetas, dízimo e sessão renovada por cookie. As despesas planejadas aceitam até três
