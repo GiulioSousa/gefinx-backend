@@ -69,7 +69,13 @@ class PlanejamentoServiceTest {
         when(repositorioContasDeFora.listarPorUsuario(USUARIO)).thenReturn(Set.of(ESPECIE));
         when(fonteDeSaldo.saldoAte(USUARIO, SABADO, Set.of(ESPECIE))).thenReturn(new BigDecimal("1040.00"));
         when(repositorioDespesa.listarPendentesPorUsuario(USUARIO)).thenReturn(List.of(
-            new DespesaPlanejada(1L, "Cartão", new BigDecimal("2300.00"), LocalDate.of(2026, 10, 20), USUARIO)
+            DespesaPlanejada.reconstituida()
+                .id(1L)
+                .descricao("Cartão")
+                .valor(new BigDecimal("2300.00"))
+                .prazo(LocalDate.of(2026, 10, 20))
+                .usuarioId(USUARIO)
+                .criar()
         ));
 
         PlanoDePagamento plano = servicoEm(SABADO_AS_15H).montar(USUARIO);
@@ -116,7 +122,13 @@ class PlanejamentoServiceTest {
         ));
         when(repositorioDespesa.filtrarPagamentos(USUARIO, List.of(80L, 82L, 84L, 85L, 86L))).thenReturn(Set.of(82L));
         when(repositorioDespesa.listarPendentesPorUsuario(USUARIO)).thenReturn(List.of(
-            new DespesaPlanejada(1L, "Cartão", new BigDecimal("2300.00"), LocalDate.of(2026, 10, 20), USUARIO)
+            DespesaPlanejada.reconstituida()
+                .id(1L)
+                .descricao("Cartão")
+                .valor(new BigDecimal("2300.00"))
+                .prazo(LocalDate.of(2026, 10, 20))
+                .usuarioId(USUARIO)
+                .criar()
         ));
 
         PlanoDePagamento plano = servicoEm(SABADO_AS_15H).montar(USUARIO);

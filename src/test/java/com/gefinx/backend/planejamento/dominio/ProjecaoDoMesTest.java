@@ -114,6 +114,12 @@ class ProjecaoDoMesTest {
     }
 
     private static DespesaPlanejada despesa(Long id, String valor, LocalDate prazo) {
-        return new DespesaPlanejada(id, "Despesa " + id, new BigDecimal(valor), prazo, 1L);
+        return DespesaPlanejada.reconstituida()
+            .id(id)
+            .descricao("Despesa " + id)
+            .valor(new BigDecimal(valor))
+            .prazo(prazo)
+            .usuarioId(1L)
+            .criar();
     }
 }

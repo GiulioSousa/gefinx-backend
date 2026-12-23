@@ -1,6 +1,8 @@
 package com.gefinx.backend.planejamento.infraestrutura;
 
 import com.gefinx.backend.planejamento.dominio.DespesaPlanejada;
+import com.gefinx.backend.planejamento.dominio.Etiquetas;
+import com.gefinx.backend.planejamento.dominio.Parcelamento;
 import com.gefinx.backend.planejamento.dominio.Recorrencia;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
@@ -94,12 +96,23 @@ public class DespesaPlanejadaJpaEntity {
     }
 
     public DespesaPlanejada paraDominio() {
-        return new DespesaPlanejada(
-            id, descricao, valor, prazo, usuarioId, transacaoId, recorrencia,
-            diaDoVencimento == null ? null : diaDoVencimento.intValue(), anteriorId,
-            parcela == null ? null : parcela.intValue(), totalDeParcelas == null ? null : totalDeParcelas.intValue(),
-            etiquetas.stream().map(EtiquetaDaDespesaJpaEmbeddable::getEtiquetaId).toList()
-        );
+        return DespesaPlanejada.reconstituida()
+            .id(id)
+            .descricao(descricao)
+            .valor(valor)
+            .prazo(prazo)
+            .usuarioId(usuarioId)
+            .transacaoId(transacaoId)
+            .recorrencia(recorrencia)
+            .diaDoVencimento(paraInteger(diaDoVencimento))
+            .anteriorId(anteriorId)
+            .parcelamento(Parcelamento.de(paraInteger(parcela), paraInteger(totalDeParcelas)))
+            .etiquetas(new Etiquetas(etiquetas.stream().map(EtiquetaDaDespesaJpaEmbeddable::getEtiquetaId).toList()))
+            .criar();
+    }
+
+    private static Integer paraInteger(Short numero) {
+        return numero == null ? null : numero.intValue();
     }
 
     private static Short paraShort(Integer numero) {

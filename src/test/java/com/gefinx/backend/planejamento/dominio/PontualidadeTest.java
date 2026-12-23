@@ -54,7 +54,14 @@ class PontualidadeTest {
     }
 
     private static DespesaPlanejada despesa(Long transacaoId, Long... etiquetas) {
-        return new DespesaPlanejada(
-            5L, "Despesa", BigDecimal.TEN, PRAZO, 1L, transacaoId, null, null, null, null, null, List.of(etiquetas));
+        return DespesaPlanejada.reconstituida()
+            .id(5L)
+            .descricao("Despesa")
+            .valor(BigDecimal.TEN)
+            .prazo(PRAZO)
+            .usuarioId(1L)
+            .transacaoId(transacaoId)
+            .etiquetas(new Etiquetas(List.of(etiquetas)))
+            .criar();
     }
 }

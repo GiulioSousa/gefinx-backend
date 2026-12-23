@@ -15,10 +15,19 @@ class DespesaPlanejadaTest {
     private static final Long USUARIO = 1L;
     private static final BigDecimal VALOR = new BigDecimal("150.00");
 
+    /** O valor e o dono que quase todo cenário daqui usa; cada teste diz o resto. */
+    private static DespesaPlanejada.Montagem umaDespesa() {
+        return DespesaPlanejada.reconstituida().valor(VALOR).usuarioId(USUARIO);
+    }
+
+    private static DespesaPlanejada nova(String descricao, LocalDate prazo, Recorrencia recorrencia) {
+        return DespesaPlanejada.nova(descricao, VALOR, prazo, USUARIO, recorrencia, null, Etiquetas.NENHUMA);
+    }
+
     @Test
     void oDiaDoPrazoViraAAncoraDoMensal() {
-        DespesaPlanejada mensal = DespesaPlanejada.nova("Luz", VALOR, LocalDate.of(2027, 1, 31), USUARIO, Recorrencia.MENSAL);
-        DespesaPlanejada semanal = DespesaPlanejada.nova("Carro", VALOR, LocalDate.of(2027, 1, 31), USUARIO, Recorrencia.SEMANAL);
+        DespesaPlanejada mensal = nova("Luz", LocalDate.of(2027, 1, 31), Recorrencia.MENSAL);
+        DespesaPlanejada semanal = nova("Carro", LocalDate.of(2027, 1, 31), Recorrencia.SEMANAL);
 
         assertThat(mensal.getDiaDoVencimento()).isEqualTo(31);
         assertThat(semanal.getDiaDoVencimento()).isNull();
@@ -26,9 +35,10 @@ class DespesaPlanejadaTest {
 
     @Test
     void aProximaHerdaTudoMenosOPagamentoEApontaParaAAnterior() {
-        DespesaPlanejada atual = new DespesaPlanejada(
-            7L, "Luz", VALOR, LocalDate.of(2027, 2, 28), USUARIO, 99L, Recorrencia.MENSAL, 31, 6L
-        );
+        DespesaPlanejada atual = umaDespesa()
+            .id(7L).descricao("Luz").prazo(LocalDate.of(2027, 2, 28)).transacaoId(99L)
+            .recorrencia(Recorrencia.MENSAL).diaDoVencimento(31).anteriorId(6L)
+            .criar();
 
         DespesaPlanejada proxima = atual.proxima();
 
@@ -43,7 +53,7 @@ class DespesaPlanejadaTest {
 
     @Test
     void despesaQueNaoSeRepeteNaoTemProxima() {
-        DespesaPlanejada avulsa = DespesaPlanejada.nova("IPVA", VALOR, LocalDate.of(2027, 1, 31), USUARIO, null);
+        DespesaPlanejada avulsa = nova("IPVA", LocalDate.of(2027, 1, 31), null);
 
         assertThatThrownBy(avulsa::proxima).isInstanceOf(IllegalStateException.class);
     }
@@ -51,12 +61,17 @@ class DespesaPlanejadaTest {
     /** Editar o valor da ocorrência de fevereiro não pode trocar o 31 da série pelo 28. */
     @Test
     void editarSemMudarOPrazoMantemAAncora() {
-        DespesaPlanejada fevereiro = new DespesaPlanejada(
-            7L, "Luz", VALOR, LocalDate.of(2027, 2, 28), USUARIO, null, Recorrencia.MENSAL, 31, 6L
-        );
+        DespesaPlanejada fevereiro = umaDespesa()
+            .id(7L).descricao("Luz").prazo(LocalDate.of(2027, 2, 28))
+            .recorrencia(Recorrencia.MENSAL).diaDoVencimento(31).anteriorId(6L)
+            .criar();
 
-        DespesaPlanejada soOValor = fevereiro.editada("Luz", new BigDecimal("180.00"), LocalDate.of(2027, 2, 28), Recorrencia.MENSAL);
-        DespesaPlanejada outroDia = fevereiro.editada("Luz", VALOR, LocalDate.of(2027, 2, 10), Recorrencia.MENSAL);
+        DespesaPlanejada soOValor = fevereiro.editada(
+            "Luz", new BigDecimal("180.00"), LocalDate.of(2027, 2, 28), Recorrencia.MENSAL, null, Etiquetas.NENHUMA
+        );
+        DespesaPlanejada outroDia = fevereiro.editada(
+            "Luz", VALOR, LocalDate.of(2027, 2, 10), Recorrencia.MENSAL, null, Etiquetas.NENHUMA
+        );
 
         assertThat(soOValor.getDiaDoVencimento()).isEqualTo(31);
         assertThat(soOValor.getAnteriorId()).isEqualTo(6L);
@@ -65,28 +80,30 @@ class DespesaPlanejadaTest {
 
     @Test
     void reconheceAProximaComoNasceuEAEditada() {
-        DespesaPlanejada atual = new DespesaPlanejada(
-            7L, "Luz", VALOR, LocalDate.of(2027, 1, 31), USUARIO, 99L, Recorrencia.MENSAL, 31, null
-        );
+        DespesaPlanejada atual = umaDespesa()
+            .id(7L).descricao("Luz").prazo(LocalDate.of(2027, 1, 31)).transacaoId(99L)
+            .recorrencia(Recorrencia.MENSAL).diaDoVencimento(31)
+            .criar();
         DespesaPlanejada comoNasceu = atual.proxima();
+        LocalDate prazo = comoNasceu.getPrazo();
 
         assertThat(atual.gerouSemMudancas(comoNasceu)).isTrue();
         assertThat(atual.gerouSemMudancas(
-            comoNasceu.editada("Luz", new BigDecimal("150"), comoNasceu.getPrazo(), Recorrencia.MENSAL)
+            comoNasceu.editada("Luz", new BigDecimal("150"), prazo, Recorrencia.MENSAL, null, Etiquetas.NENHUMA)
         )).as("o mesmo valor com outra escala não é edição").isTrue();
         assertThat(atual.gerouSemMudancas(
-            comoNasceu.editada("Luz", new BigDecimal("180.00"), comoNasceu.getPrazo(), Recorrencia.MENSAL)
+            comoNasceu.editada("Luz", new BigDecimal("180.00"), prazo, Recorrencia.MENSAL, null, Etiquetas.NENHUMA)
         )).isFalse();
         assertThat(atual.gerouSemMudancas(
-            comoNasceu.editada("Luz", VALOR, comoNasceu.getPrazo(), null)
+            comoNasceu.editada("Luz", VALOR, prazo, null, null, Etiquetas.NENHUMA)
         )).as("a série foi encerrada nela").isFalse();
     }
 
     @Test
     void tirarARecorrenciaTiraAAncora() {
-        DespesaPlanejada mensal = DespesaPlanejada.nova("Luz", VALOR, LocalDate.of(2027, 1, 31), USUARIO, Recorrencia.MENSAL);
+        DespesaPlanejada mensal = nova("Luz", LocalDate.of(2027, 1, 31), Recorrencia.MENSAL);
 
-        DespesaPlanejada avulsa = mensal.editada("Luz", VALOR, LocalDate.of(2027, 1, 31), null);
+        DespesaPlanejada avulsa = mensal.editada("Luz", VALOR, LocalDate.of(2027, 1, 31), null, null, Etiquetas.NENHUMA);
 
         assertThat(avulsa.seRepete()).isFalse();
         assertThat(avulsa.getDiaDoVencimento()).isNull();
@@ -95,13 +112,15 @@ class DespesaPlanejadaTest {
     /** O aluguel semanal passou de quinta para sexta: as outras andam o mesmo dia. */
     @Test
     void naSemanalOPrazoMudadoDeslocaAsOutrasPelosMesmosDias() {
-        DespesaPlanejada antes = new DespesaPlanejada(
-            7L, "Carro", VALOR, LocalDate.of(2026, 10, 15), USUARIO, null, Recorrencia.SEMANAL, null, 6L
+        DespesaPlanejada antes = umaDespesa()
+            .id(7L).descricao("Carro").prazo(LocalDate.of(2026, 10, 15)).recorrencia(Recorrencia.SEMANAL).anteriorId(6L)
+            .criar();
+        DespesaPlanejada depois = antes.editada(
+            "Carro novo", new BigDecimal("650.00"), LocalDate.of(2026, 10, 16), Recorrencia.SEMANAL, null, Etiquetas.NENHUMA
         );
-        DespesaPlanejada depois = antes.editada("Carro novo", new BigDecimal("650.00"), LocalDate.of(2026, 10, 16), Recorrencia.SEMANAL);
-        DespesaPlanejada outra = new DespesaPlanejada(
-            8L, "Carro", VALOR, LocalDate.of(2026, 10, 22), USUARIO, null, Recorrencia.SEMANAL, null, 7L
-        );
+        DespesaPlanejada outra = umaDespesa()
+            .id(8L).descricao("Carro").prazo(LocalDate.of(2026, 10, 22)).recorrencia(Recorrencia.SEMANAL).anteriorId(7L)
+            .criar();
 
         DespesaPlanejada ajustada = outra.editadaComo(antes, depois);
 
@@ -115,13 +134,9 @@ class DespesaPlanejadaTest {
     /** O vencimento mensal passou para o dia 31: novembro cai no 30, e a âncora é o 31. */
     @Test
     void naMensalOPrazoMudadoLevaAsOutrasAoNovoDia() {
-        DespesaPlanejada antes = new DespesaPlanejada(
-            7L, "Luz", VALOR, LocalDate.of(2026, 10, 10), USUARIO, null, Recorrencia.MENSAL, 10, null
-        );
-        DespesaPlanejada depois = antes.editada("Luz", VALOR, LocalDate.of(2026, 10, 31), Recorrencia.MENSAL);
-        DespesaPlanejada novembro = new DespesaPlanejada(
-            8L, "Luz", VALOR, LocalDate.of(2026, 11, 10), USUARIO, null, Recorrencia.MENSAL, 10, 7L
-        );
+        DespesaPlanejada antes = luzDoDia10(7L, LocalDate.of(2026, 10, 10), null);
+        DespesaPlanejada depois = antes.editada("Luz", VALOR, LocalDate.of(2026, 10, 31), Recorrencia.MENSAL, null, Etiquetas.NENHUMA);
+        DespesaPlanejada novembro = luzDoDia10(8L, LocalDate.of(2026, 11, 10), 7L);
 
         DespesaPlanejada ajustada = novembro.editadaComo(antes, depois);
 
@@ -131,13 +146,11 @@ class DespesaPlanejadaTest {
 
     @Test
     void semMudarOPrazoAsOutrasFicamNoDelas() {
-        DespesaPlanejada antes = new DespesaPlanejada(
-            7L, "Luz", VALOR, LocalDate.of(2026, 10, 10), USUARIO, null, Recorrencia.MENSAL, 10, null
+        DespesaPlanejada antes = luzDoDia10(7L, LocalDate.of(2026, 10, 10), null);
+        DespesaPlanejada depois = antes.editada(
+            "Luz", new BigDecimal("180.00"), LocalDate.of(2026, 10, 10), Recorrencia.MENSAL, null, Etiquetas.NENHUMA
         );
-        DespesaPlanejada depois = antes.editada("Luz", new BigDecimal("180.00"), LocalDate.of(2026, 10, 10), Recorrencia.MENSAL);
-        DespesaPlanejada novembro = new DespesaPlanejada(
-            8L, "Luz", VALOR, LocalDate.of(2026, 11, 10), USUARIO, null, Recorrencia.MENSAL, 10, 7L
-        );
+        DespesaPlanejada novembro = luzDoDia10(8L, LocalDate.of(2026, 11, 10), 7L);
 
         DespesaPlanejada ajustada = novembro.editadaComo(antes, depois);
 
@@ -145,10 +158,18 @@ class DespesaPlanejadaTest {
         assertThat(ajustada.getValor()).isEqualByComparingTo("180.00");
     }
 
+    private static DespesaPlanejada luzDoDia10(Long id, LocalDate prazo, Long anteriorId) {
+        return umaDespesa()
+            .id(id).descricao("Luz").prazo(prazo).recorrencia(Recorrencia.MENSAL).diaDoVencimento(10).anteriorId(anteriorId)
+            .criar();
+    }
+
     private static DespesaPlanejada parcelada(int parcela, int total) {
-        return new DespesaPlanejada(
-            7L, "Notebook", VALOR, LocalDate.of(2026, 11, 10), USUARIO, null, Recorrencia.MENSAL, 10, 6L, parcela, total
-        );
+        return umaDespesa()
+            .id(7L).descricao("Notebook").prazo(LocalDate.of(2026, 11, 10))
+            .recorrencia(Recorrencia.MENSAL).diaDoVencimento(10).anteriorId(6L)
+            .parcelamento(new Parcelamento(parcela, total))
+            .criar();
     }
 
     @Test
@@ -175,13 +196,23 @@ class DespesaPlanejadaTest {
     void parcelasPrecisamDosDoisNumerosDaRepeticaoEDeCaberNoTotal() {
         LocalDate prazo = LocalDate.of(2026, 11, 10);
 
-        assertThatThrownBy(() -> DespesaPlanejada.nova("Notebook", VALOR, prazo, USUARIO, Recorrencia.MENSAL, 2, null))
+        assertThatThrownBy(() -> Parcelamento.de(2, null))
             .extracting("campo").isEqualTo("totalDeParcelas");
-        assertThatThrownBy(() -> DespesaPlanejada.nova("Notebook", VALOR, prazo, USUARIO, Recorrencia.MENSAL, 7, 6))
+        assertThatThrownBy(() -> Parcelamento.de(7, 6))
             .extracting("campo").isEqualTo("parcela");
-        assertThatThrownBy(() -> DespesaPlanejada.nova("Notebook", VALOR, prazo, USUARIO, null, 2, 6))
+        assertThatThrownBy(() -> DespesaPlanejada.nova("Notebook", VALOR, prazo, USUARIO, null, new Parcelamento(2, 6), Etiquetas.NENHUMA))
             .extracting("campo").isEqualTo("recorrencia");
-        assertThat(DespesaPlanejada.nova("Notebook", VALOR, prazo, USUARIO, Recorrencia.MENSAL, 6, 6).temProxima()).isFalse();
+        assertThat(
+            DespesaPlanejada.nova("Notebook", VALOR, prazo, USUARIO, Recorrencia.MENSAL, new Parcelamento(6, 6), Etiquetas.NENHUMA)
+                .temProxima()
+        ).isFalse();
+    }
+
+    /** A regra vale também para a que volta do banco, e não só para a que nasce agora. */
+    @Test
+    void aMontagemRecusaParcelasSemRepeticao() {
+        assertThatThrownBy(() -> umaDespesa().descricao("Notebook").parcelamento(new Parcelamento(1, 3)).criar())
+            .extracting("campo").isEqualTo("recorrencia");
     }
 
     @Test
@@ -197,7 +228,7 @@ class DespesaPlanejadaTest {
     @Test
     void semRepeticaoAsParcelasSaem() {
         DespesaPlanejada antes = parcelada(2, 6);
-        DespesaPlanejada depois = antes.editada("Notebook", VALOR, antes.getPrazo(), null);
+        DespesaPlanejada depois = antes.editada("Notebook", VALOR, antes.getPrazo(), null, null, Etiquetas.NENHUMA);
 
         DespesaPlanejada outra = parcelada(3, 6).editadaComo(antes, depois);
 
@@ -219,7 +250,7 @@ class DespesaPlanejadaTest {
     @Test
     void asEtiquetasSeguemNaSerie() {
         DespesaPlanejada atual = DespesaPlanejada.nova(
-            "Fone", VALOR, LocalDate.of(2027, 1, 10), USUARIO, Recorrencia.MENSAL, 1, 3, List.of(4L, 7L)
+            "Fone", VALOR, LocalDate.of(2027, 1, 10), USUARIO, Recorrencia.MENSAL, new Parcelamento(1, 3), new Etiquetas(List.of(4L, 7L))
         );
 
         assertThat(atual.proxima().getEtiquetaIds()).containsExactly(4L, 7L);
@@ -229,46 +260,43 @@ class DespesaPlanejadaTest {
     }
 
     @Test
-    void editarSemInformarAsEtiquetasMantemAsDela() {
-        DespesaPlanejada atual = DespesaPlanejada.nova("Fone", VALOR, LocalDate.of(2027, 1, 10), USUARIO, null, null, null, List.of(4L));
+    void editarSemEtiquetasTiraAsDela() {
+        DespesaPlanejada atual = DespesaPlanejada.nova(
+            "Fone", VALOR, LocalDate.of(2027, 1, 10), USUARIO, null, null, new Etiquetas(List.of(4L))
+        );
 
-        assertThat(atual.editada("Fone novo", VALOR, LocalDate.of(2027, 1, 10), null).getEtiquetaIds()).containsExactly(4L);
-        assertThat(atual.editada("Fone novo", VALOR, LocalDate.of(2027, 1, 10), null, null, null, null).getEtiquetaIds()).isEmpty();
+        assertThat(atual.editada("Fone novo", VALOR, LocalDate.of(2027, 1, 10), null, null, Etiquetas.NENHUMA).getEtiquetaIds())
+            .isEmpty();
+        assertThat(atual.editada("Fone novo", VALOR, LocalDate.of(2027, 1, 10), null, null, new Etiquetas(null)).getEtiquetaIds())
+            .as("a lista ausente na requisição é nenhuma etiqueta").isEmpty();
     }
 
     /** Um conjunto: sem repetição, e na mesma ordem venha como vier — a comparação da próxima depende disso. */
     @Test
     void asEtiquetasVemSemRepeticaoEEmOrdem() {
-        DespesaPlanejada despesa = DespesaPlanejada.nova(
-            "Fone", VALOR, LocalDate.of(2027, 1, 10), USUARIO, null, null, null, List.of(9L, 4L, 9L)
-        );
-
-        assertThat(despesa.getEtiquetaIds()).containsExactly(4L, 9L);
+        assertThat(new Etiquetas(List.of(9L, 4L, 9L)).ids()).containsExactly(4L, 9L);
+        assertThat(new Etiquetas(List.of(9L, 4L))).isEqualTo(new Etiquetas(List.of(4L, 9L)));
     }
 
     @Test
     void ateTresEtiquetasPorDespesa() {
-        LocalDate prazo = LocalDate.of(2027, 1, 10);
-        DespesaPlanejada tres = DespesaPlanejada.nova("Fone", VALOR, prazo, USUARIO, null, null, null, List.of(1L, 2L, 3L, 3L));
-
-        assertThat(tres.getEtiquetaIds()).hasSize(3);
-        assertThatThrownBy(() -> DespesaPlanejada.nova("Fone", VALOR, prazo, USUARIO, null, null, null, List.of(1L, 2L, 3L, 4L)))
+        assertThat(new Etiquetas(List.of(1L, 2L, 3L, 3L)).ids()).hasSize(3);
+        assertThatThrownBy(() -> new Etiquetas(List.of(1L, 2L, 3L, 4L)))
             .isInstanceOf(EtiquetaRecusadaException.class)
             .hasMessage("Escolha no máximo 3 etiquetas por despesa");
-        assertThatThrownBy(() -> tres.editada("Fone", VALOR, prazo, null, null, null, List.of(1L, 2L, 3L, 4L)))
-            .isInstanceOf(EtiquetaRecusadaException.class);
     }
 
     /** Trocar as etiquetas da próxima é editá-la: desfazer o pagamento da anterior não a descarta. */
     @Test
     void aProximaComOutrasEtiquetasNaoEstaComoNasceu() {
         DespesaPlanejada atual = DespesaPlanejada.nova(
-            "Fone", VALOR, LocalDate.of(2027, 1, 10), USUARIO, Recorrencia.MENSAL, null, null, List.of(4L)
+            "Fone", VALOR, LocalDate.of(2027, 1, 10), USUARIO, Recorrencia.MENSAL, null, new Etiquetas(List.of(4L))
         );
         DespesaPlanejada proxima = atual.proxima();
 
         assertThat(atual.gerouSemMudancas(proxima)).isTrue();
-        assertThat(atual.gerouSemMudancas(proxima.editada("Fone", VALOR, proxima.getPrazo(), Recorrencia.MENSAL, null, null, List.of(4L, 5L))))
-            .isFalse();
+        assertThat(atual.gerouSemMudancas(
+            proxima.editada("Fone", VALOR, proxima.getPrazo(), Recorrencia.MENSAL, null, new Etiquetas(List.of(4L, 5L)))
+        )).isFalse();
     }
 }

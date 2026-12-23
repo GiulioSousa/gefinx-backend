@@ -1,6 +1,5 @@
 package com.gefinx.backend.planejamento.dominio;
 
-import com.gefinx.backend.planejamento.dominio.excecoes.EtiquetaRecusadaException;
 import com.gefinx.backend.planejamento.dominio.excecoes.ParcelasRecusadasException;
 
 import java.math.BigDecimal;
@@ -9,7 +8,6 @@ import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Objects;
-import java.util.TreeSet;
 
 /**
  * Um pagamento que ainda vai acontecer: quanto e até quando. Não é transação — não mexe no
@@ -23,14 +21,14 @@ import java.util.TreeSet;
  * dentro dos {@link #DIAS_A_FRENTE} do plano — gera a seguinte ({@link #proxima()}). {@code diaDoVencimento} é a âncora do mensal — ver a V14 — e
  * {@code anteriorId}, a ocorrência que a gerou.
  *
- * <p>A que se repete pode ter fim: {@code parcela} de {@code totalDeParcelas}, como a compra
- * parcelada no cartão ou a mensalidade de um curso. Cada ocorrência leva o seu número, a
- * seguinte nasce com o próximo, e a última não gera outra. Sem os dois, a série não acaba.
+ * <p>A que se repete pode ter fim: um {@link Parcelamento}. Cada ocorrência leva o seu número, a
+ * seguinte nasce com o próximo, e a última não gera outra. Sem parcelamento, a série não acaba.
  *
- * <p>{@code etiquetaIds} são as marcas visuais — de que cartão é a compra, e mais um ou dois
- * agrupamentos —, de nenhuma a {@link #MAXIMO_DE_ETIQUETAS}. Passam para a ocorrência seguinte
- * como o resto, e não mudam conta nenhuma. A lista vem sem repetição e em ordem de id: é um
- * conjunto, e a ordem fixa deixa duas despesas com as mesmas etiquetas iguais na comparação.
+ * <p>As {@link Etiquetas} passam para a ocorrência seguinte como o resto, e não mudam conta nenhuma.
+ *
+ * <p>Nasce por {@link #nova}, volta do banco por {@link #reconstituida()}, e cada mudança é uma
+ * cópia com o que mudou. As três passam pelo mesmo construtor, que confere o que depende de mais
+ * de um campo.
  */
 public class DespesaPlanejada implements CompromissoDoPlano {
 
@@ -39,9 +37,6 @@ public class DespesaPlanejada implements CompromissoDoPlano {
      * vencem até lá. Um mês de contas à vista, e a meta diária contando com elas.
      */
     public static final int DIAS_A_FRENTE = 30;
-
-    /** O cartão e mais dois agrupamentos: o que cabe na linha do prazo, no celular, sem quebrar. */
-    public static final int MAXIMO_DE_ETIQUETAS = 3;
 
     private final Long id;
     private final String descricao;
@@ -52,114 +47,57 @@ public class DespesaPlanejada implements CompromissoDoPlano {
     private final Recorrencia recorrencia;
     private final Integer diaDoVencimento;
     private final Long anteriorId;
-    private final Integer parcela;
-    private final Integer totalDeParcelas;
-    private final List<Long> etiquetaIds;
+    private final Parcelamento parcelamento;
+    private final Etiquetas etiquetas;
 
-    public DespesaPlanejada(Long id, String descricao, BigDecimal valor, LocalDate prazo, Long usuarioId) {
-        this(id, descricao, valor, prazo, usuarioId, null);
+    private DespesaPlanejada(Montagem montagem) {
+        if (montagem.parcelamento != null && montagem.recorrencia == null) {
+            throw new ParcelasRecusadasException("recorrencia", "Só a despesa que se repete tem parcelas");
+        }
+        this.id = montagem.id;
+        this.descricao = montagem.descricao;
+        this.valor = montagem.valor;
+        this.prazo = montagem.prazo;
+        this.usuarioId = montagem.usuarioId;
+        this.transacaoId = montagem.transacaoId;
+        this.recorrencia = montagem.recorrencia;
+        this.diaDoVencimento = montagem.diaDoVencimento;
+        this.anteriorId = montagem.anteriorId;
+        this.parcelamento = montagem.parcelamento;
+        this.etiquetas = montagem.etiquetas == null ? Etiquetas.NENHUMA : montagem.etiquetas;
     }
 
-    public DespesaPlanejada(Long id, String descricao, BigDecimal valor, LocalDate prazo, Long usuarioId, Long transacaoId) {
-        this(id, descricao, valor, prazo, usuarioId, transacaoId, null, null, null);
-    }
-
-    public DespesaPlanejada(
-        Long id,
-        String descricao,
-        BigDecimal valor,
-        LocalDate prazo,
-        Long usuarioId,
-        Long transacaoId,
-        Recorrencia recorrencia,
-        Integer diaDoVencimento,
-        Long anteriorId
-    ) {
-        this(id, descricao, valor, prazo, usuarioId, transacaoId, recorrencia, diaDoVencimento, anteriorId, null, null);
-    }
-
-    public DespesaPlanejada(
-        Long id,
-        String descricao,
-        BigDecimal valor,
-        LocalDate prazo,
-        Long usuarioId,
-        Long transacaoId,
-        Recorrencia recorrencia,
-        Integer diaDoVencimento,
-        Long anteriorId,
-        Integer parcela,
-        Integer totalDeParcelas
-    ) {
-        this(id, descricao, valor, prazo, usuarioId, transacaoId, recorrencia, diaDoVencimento, anteriorId, parcela, totalDeParcelas, List.of());
-    }
-
-    public DespesaPlanejada(
-        Long id,
-        String descricao,
-        BigDecimal valor,
-        LocalDate prazo,
-        Long usuarioId,
-        Long transacaoId,
-        Recorrencia recorrencia,
-        Integer diaDoVencimento,
-        Long anteriorId,
-        Integer parcela,
-        Integer totalDeParcelas,
-        List<Long> etiquetaIds
-    ) {
-        this.id = id;
-        this.descricao = descricao;
-        this.valor = valor;
-        this.prazo = prazo;
-        this.usuarioId = usuarioId;
-        this.transacaoId = transacaoId;
-        this.recorrencia = recorrencia;
-        this.diaDoVencimento = diaDoVencimento;
-        this.anteriorId = anteriorId;
-        this.parcela = parcela;
-        this.totalDeParcelas = totalDeParcelas;
-        this.etiquetaIds = etiquetaIds == null ? List.of() : List.copyOf(new TreeSet<>(etiquetaIds));
-    }
-
-    /** O dia do prazo vira a âncora do mensal: quem cadastra no dia 31 quer o 31. */
-    public static DespesaPlanejada nova(String descricao, BigDecimal valor, LocalDate prazo, Long usuarioId, Recorrencia recorrencia) {
-        return nova(descricao, valor, prazo, usuarioId, recorrencia, null, null);
-    }
-
+    /**
+     * Uma despesa que acaba de ser cadastrada. O dia do prazo vira a âncora do mensal: quem
+     * cadastra no dia 31 quer o 31.
+     */
     public static DespesaPlanejada nova(
         String descricao,
         BigDecimal valor,
         LocalDate prazo,
         Long usuarioId,
         Recorrencia recorrencia,
-        Integer parcela,
-        Integer totalDeParcelas
+        Parcelamento parcelamento,
+        Etiquetas etiquetas
     ) {
-        return nova(descricao, valor, prazo, usuarioId, recorrencia, parcela, totalDeParcelas, List.of());
+        return reconstituida()
+            .descricao(descricao)
+            .valor(valor)
+            .prazo(prazo)
+            .usuarioId(usuarioId)
+            .recorrencia(recorrencia)
+            .diaDoVencimento(ancora(recorrencia, prazo))
+            .parcelamento(parcelamento)
+            .etiquetas(etiquetas)
+            .criar();
     }
 
-    /** Com {@code parcela} e {@code totalDeParcelas}, a série acaba na última: "2 de 6" vai até a 6. */
-    public static DespesaPlanejada nova(
-        String descricao,
-        BigDecimal valor,
-        LocalDate prazo,
-        Long usuarioId,
-        Recorrencia recorrencia,
-        Integer parcela,
-        Integer totalDeParcelas,
-        List<Long> etiquetaIds
-    ) {
-        exigirParcelasValidas(recorrencia, parcela, totalDeParcelas);
-        exigirEtiquetasNoLimite(etiquetaIds);
-        return new DespesaPlanejada(
-            null, descricao, valor, prazo, usuarioId, null, recorrencia, ancora(recorrencia, prazo), null,
-            parcela, totalDeParcelas, etiquetaIds
-        );
-    }
-
-    public DespesaPlanejada editada(String novaDescricao, BigDecimal novoValor, LocalDate novoPrazo, Recorrencia novaRecorrencia) {
-        return editada(novaDescricao, novoValor, novoPrazo, novaRecorrencia, null, null);
+    /**
+     * Uma despesa com o estado que já tinha: a que volta do banco. Também é por aqui que os
+     * testes montam o cenário que precisam.
+     */
+    public static Montagem reconstituida() {
+        return new Montagem();
     }
 
     /**
@@ -172,30 +110,21 @@ public class DespesaPlanejada implements CompromissoDoPlano {
         BigDecimal novoValor,
         LocalDate novoPrazo,
         Recorrencia novaRecorrencia,
-        Integer novaParcela,
-        Integer novoTotalDeParcelas
+        Parcelamento novoParcelamento,
+        Etiquetas novasEtiquetas
     ) {
-        return editada(novaDescricao, novoValor, novoPrazo, novaRecorrencia, novaParcela, novoTotalDeParcelas, etiquetaIds);
-    }
-
-    public DespesaPlanejada editada(
-        String novaDescricao,
-        BigDecimal novoValor,
-        LocalDate novoPrazo,
-        Recorrencia novaRecorrencia,
-        Integer novaParcela,
-        Integer novoTotalDeParcelas,
-        List<Long> novasEtiquetaIds
-    ) {
-        exigirParcelasValidas(novaRecorrencia, novaParcela, novoTotalDeParcelas);
-        exigirEtiquetasNoLimite(novasEtiquetaIds);
         Integer novoDia = novaRecorrencia == Recorrencia.MENSAL && novoPrazo.equals(prazo) && diaDoVencimento != null
             ? diaDoVencimento
             : ancora(novaRecorrencia, novoPrazo);
-        return new DespesaPlanejada(
-            id, novaDescricao, novoValor, novoPrazo, usuarioId, transacaoId, novaRecorrencia, novoDia, anteriorId,
-            novaParcela, novoTotalDeParcelas, novasEtiquetaIds
-        );
+        return copia()
+            .descricao(novaDescricao)
+            .valor(novoValor)
+            .prazo(novoPrazo)
+            .recorrencia(novaRecorrencia)
+            .diaDoVencimento(novoDia)
+            .parcelamento(novoParcelamento)
+            .etiquetas(novasEtiquetas)
+            .criar();
     }
 
     /**
@@ -219,20 +148,20 @@ public class DespesaPlanejada implements CompromissoDoPlano {
         Integer novoDia = depois.recorrencia != Recorrencia.MENSAL
             ? null
             : antes.recorrencia == Recorrencia.MENSAL ? depois.diaDoVencimento : novoPrazo.getDayOfMonth();
-        boolean semRepeticao = depois.recorrencia == null;
-        return new DespesaPlanejada(
-            id, depois.descricao, depois.valor, novoPrazo, usuarioId, transacaoId, depois.recorrencia, novoDia, anteriorId,
-            semRepeticao ? null : parcela, semRepeticao ? null : totalDeParcelas, depois.etiquetaIds
-        );
+        return copia()
+            .descricao(depois.descricao)
+            .valor(depois.valor)
+            .prazo(novoPrazo)
+            .recorrencia(depois.recorrencia)
+            .diaDoVencimento(novoDia)
+            .parcelamento(depois.recorrencia == null ? null : parcelamento)
+            .etiquetas(depois.etiquetas)
+            .criar();
     }
 
     /** A mesma ocorrência com outra numeração — ou sem nenhuma, com os dois nulos. */
     public DespesaPlanejada comParcelas(Integer novaParcela, Integer novoTotalDeParcelas) {
-        exigirParcelasValidas(recorrencia, novaParcela, novoTotalDeParcelas);
-        return new DespesaPlanejada(
-            id, descricao, valor, prazo, usuarioId, transacaoId, recorrencia, diaDoVencimento, anteriorId,
-            novaParcela, novoTotalDeParcelas, etiquetaIds
-        );
+        return copia().parcelamento(Parcelamento.de(novaParcela, novoTotalDeParcelas)).criar();
     }
 
     /**
@@ -240,14 +169,11 @@ public class DespesaPlanejada implements CompromissoDoPlano {
      * seguinte é excluída sozinha — sem isso, ela nasceria de novo na leitura seguinte.
      */
     public DespesaPlanejada comoUltimaParcela() {
-        return comParcelas(parcela, parcela);
+        return copia().parcelamento(parcelamento == null ? null : parcelamento.comoUltima()).criar();
     }
 
     public DespesaPlanejada pagaCom(Long novaTransacaoId) {
-        return new DespesaPlanejada(
-            id, descricao, valor, prazo, usuarioId, novaTransacaoId, recorrencia, diaDoVencimento, anteriorId,
-            parcela, totalDeParcelas, etiquetaIds
-        );
+        return copia().transacaoId(novaTransacaoId).criar();
     }
 
     /**
@@ -259,10 +185,13 @@ public class DespesaPlanejada implements CompromissoDoPlano {
         if (!temProxima()) {
             throw new IllegalStateException("Esta ocorrência não tem seguinte: não se repete, ou é a última parcela");
         }
-        return new DespesaPlanejada(
-            null, descricao, valor, recorrencia.proximoPrazo(prazo, diaDoVencimento), usuarioId, null,
-            recorrencia, diaDoVencimento, id, parcela == null ? null : parcela + 1, totalDeParcelas, etiquetaIds
-        );
+        return copia()
+            .id(null)
+            .prazo(recorrencia.proximoPrazo(prazo, diaDoVencimento))
+            .transacaoId(null)
+            .anteriorId(id)
+            .parcelamento(parcelamento == null ? null : parcelamento.seguinte())
+            .criar();
     }
 
     /** De volta às pendentes, com tudo o mais como estava. */
@@ -276,15 +205,12 @@ public class DespesaPlanejada implements CompromissoDoPlano {
      * gerar de novo a que saiu.
      */
     public DespesaPlanejada ligadaA(Long novoAnteriorId) {
-        return new DespesaPlanejada(
-            id, descricao, valor, prazo, usuarioId, transacaoId, recorrencia, diaDoVencimento, novoAnteriorId,
-            parcela, totalDeParcelas, etiquetaIds
-        );
+        return copia().anteriorId(novoAnteriorId).criar();
     }
 
     /** A série acaba nesta: nem paga, nem atrasada, ela gera a seguinte. */
     public DespesaPlanejada semRecorrencia() {
-        return new DespesaPlanejada(id, descricao, valor, prazo, usuarioId, transacaoId, null, null, anteriorId, null, null, etiquetaIds);
+        return copia().recorrencia(null).diaDoVencimento(null).parcelamento(null).criar();
     }
 
     /**
@@ -315,9 +241,8 @@ public class DespesaPlanejada implements CompromissoDoPlano {
             && sucessora.valor.compareTo(esperada.valor) == 0
             && sucessora.prazo.equals(esperada.prazo)
             && sucessora.recorrencia == esperada.recorrencia
-            && Objects.equals(sucessora.parcela, esperada.parcela)
-            && Objects.equals(sucessora.totalDeParcelas, esperada.totalDeParcelas)
-            && sucessora.etiquetaIds.equals(esperada.etiquetaIds);
+            && Objects.equals(sucessora.parcelamento, esperada.parcelamento)
+            && sucessora.etiquetas.equals(esperada.etiquetas);
     }
 
     public boolean estaPaga() {
@@ -330,47 +255,31 @@ public class DespesaPlanejada implements CompromissoDoPlano {
 
     /** Se gera a ocorrência seguinte: se repete, e não é a última parcela. */
     public boolean temProxima() {
-        return seRepete() && (totalDeParcelas == null || parcela < totalDeParcelas);
+        return seRepete() && (parcelamento == null || !parcelamento.eUltima());
     }
 
     public boolean eParcelada() {
-        return totalDeParcelas != null;
+        return parcelamento != null;
     }
 
     private static Integer ancora(Recorrencia recorrencia, LocalDate prazo) {
         return recorrencia == Recorrencia.MENSAL ? prazo.getDayOfMonth() : null;
     }
 
-    /**
-     * Os dois juntos ou nenhum, só na que se repete, e a parcela dentro do total. Os limites de
-     * cada número sozinho — de 1 a 999 — ficam na borda; aqui fica o que depende de mais de um
-     * campo.
-     */
-    private static void exigirParcelasValidas(Recorrencia recorrencia, Integer parcela, Integer totalDeParcelas) {
-        if (parcela == null && totalDeParcelas == null) {
-            return;
-        }
-        if (parcela == null || totalDeParcelas == null) {
-            throw new ParcelasRecusadasException(
-                parcela == null ? "parcela" : "totalDeParcelas",
-                "Informe a parcela e o total de parcelas, ou nenhum dos dois"
-            );
-        }
-        if (recorrencia == null) {
-            throw new ParcelasRecusadasException("recorrencia", "Só a despesa que se repete tem parcelas");
-        }
-        if (parcela > totalDeParcelas) {
-            throw new ParcelasRecusadasException("parcela", "A parcela não pode passar do total de parcelas");
-        }
-    }
-
-    /** Contadas sem repetição: a mesma etiqueta duas vezes é uma só. */
-    private static void exigirEtiquetasNoLimite(List<Long> etiquetaIds) {
-        if (etiquetaIds != null && new TreeSet<>(etiquetaIds).size() > MAXIMO_DE_ETIQUETAS) {
-            throw new EtiquetaRecusadaException(
-                "etiquetaIds", "Escolha no máximo " + MAXIMO_DE_ETIQUETAS + " etiquetas por despesa"
-            );
-        }
+    /** Uma montagem com tudo o que esta tem: quem a usa muda só o que muda. */
+    private Montagem copia() {
+        return reconstituida()
+            .id(id)
+            .descricao(descricao)
+            .valor(valor)
+            .prazo(prazo)
+            .usuarioId(usuarioId)
+            .transacaoId(transacaoId)
+            .recorrencia(recorrencia)
+            .diaDoVencimento(diaDoVencimento)
+            .anteriorId(anteriorId)
+            .parcelamento(parcelamento)
+            .etiquetas(etiquetas);
     }
 
     public Long getId() {
@@ -409,15 +318,105 @@ public class DespesaPlanejada implements CompromissoDoPlano {
         return anteriorId;
     }
 
+    public Parcelamento getParcelamento() {
+        return parcelamento;
+    }
+
     public Integer getParcela() {
-        return parcela;
+        return parcelamento == null ? null : parcelamento.parcela();
     }
 
     public Integer getTotalDeParcelas() {
-        return totalDeParcelas;
+        return parcelamento == null ? null : parcelamento.total();
+    }
+
+    public Etiquetas getEtiquetas() {
+        return etiquetas;
     }
 
     public List<Long> getEtiquetaIds() {
-        return etiquetaIds;
+        return etiquetas.ids();
+    }
+
+    /**
+     * Os campos de uma despesa, um a um e pelo nome. Doze argumentos em fila deixavam trocar
+     * {@code transacaoId} por {@code anteriorId} sem o compilador notar; aqui cada valor diz
+     * aonde vai. O que não se informa fica nulo, e as etiquetas, vazias.
+     */
+    public static final class Montagem {
+
+        private Long id;
+        private String descricao;
+        private BigDecimal valor;
+        private LocalDate prazo;
+        private Long usuarioId;
+        private Long transacaoId;
+        private Recorrencia recorrencia;
+        private Integer diaDoVencimento;
+        private Long anteriorId;
+        private Parcelamento parcelamento;
+        private Etiquetas etiquetas;
+
+        private Montagem() {
+        }
+
+        public Montagem id(Long id) {
+            this.id = id;
+            return this;
+        }
+
+        public Montagem descricao(String descricao) {
+            this.descricao = descricao;
+            return this;
+        }
+
+        public Montagem valor(BigDecimal valor) {
+            this.valor = valor;
+            return this;
+        }
+
+        public Montagem prazo(LocalDate prazo) {
+            this.prazo = prazo;
+            return this;
+        }
+
+        public Montagem usuarioId(Long usuarioId) {
+            this.usuarioId = usuarioId;
+            return this;
+        }
+
+        public Montagem transacaoId(Long transacaoId) {
+            this.transacaoId = transacaoId;
+            return this;
+        }
+
+        public Montagem recorrencia(Recorrencia recorrencia) {
+            this.recorrencia = recorrencia;
+            return this;
+        }
+
+        public Montagem diaDoVencimento(Integer diaDoVencimento) {
+            this.diaDoVencimento = diaDoVencimento;
+            return this;
+        }
+
+        public Montagem anteriorId(Long anteriorId) {
+            this.anteriorId = anteriorId;
+            return this;
+        }
+
+        public Montagem parcelamento(Parcelamento parcelamento) {
+            this.parcelamento = parcelamento;
+            return this;
+        }
+
+        public Montagem etiquetas(Etiquetas etiquetas) {
+            this.etiquetas = etiquetas;
+            return this;
+        }
+
+        public DespesaPlanejada criar() {
+            return new DespesaPlanejada(this);
+        }
     }
 }

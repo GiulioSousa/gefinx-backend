@@ -3,9 +3,11 @@ package com.gefinx.backend.planejamento.aplicacao;
 import com.gefinx.backend.planejamento.dominio.DesfechoDaProxima;
 import com.gefinx.backend.planejamento.dominio.DespesaPaga;
 import com.gefinx.backend.planejamento.dominio.DespesaPlanejada;
+import com.gefinx.backend.planejamento.dominio.Etiquetas;
 import com.gefinx.backend.planejamento.dominio.FonteDeSaldo;
 import com.gefinx.backend.planejamento.dominio.PagamentoLancado;
 import com.gefinx.backend.planejamento.dominio.Pagina;
+import com.gefinx.backend.planejamento.dominio.Parcelamento;
 import com.gefinx.backend.planejamento.dominio.Pontualidade;
 import com.gefinx.backend.planejamento.dominio.Recorrencia;
 import com.gefinx.backend.planejamento.dominio.RegistroDePagamento;
@@ -146,9 +148,9 @@ public class DespesaPlanejadaService {
         List<Long> etiquetaIds
     ) {
         exigirEtiquetasDoUsuario(usuarioId, etiquetaIds);
-        return repositorio.salvar(
-            DespesaPlanejada.nova(descricao, valor, prazo, usuarioId, recorrencia, parcela, totalDeParcelas, etiquetaIds)
-        );
+        return repositorio.salvar(DespesaPlanejada.nova(
+            descricao, valor, prazo, usuarioId, recorrencia, Parcelamento.de(parcela, totalDeParcelas), new Etiquetas(etiquetaIds)
+        ));
     }
 
     public DespesaPlanejada atualizar(
@@ -194,7 +196,9 @@ public class DespesaPlanejadaService {
     ) {
         DespesaPlanejada existente = buscarOuLancar(usuarioId, id);
         exigirEtiquetasDoUsuario(usuarioId, etiquetaIds);
-        DespesaPlanejada editada = existente.editada(descricao, valor, prazo, recorrencia, parcela, totalDeParcelas, etiquetaIds);
+        DespesaPlanejada editada = existente.editada(
+            descricao, valor, prazo, recorrencia, Parcelamento.de(parcela, totalDeParcelas), new Etiquetas(etiquetaIds)
+        );
         if (serieInteira && existente.seRepete()) {
             List<DespesaPlanejada> serie = ocorrenciasDaSerie(usuarioId, existente);
             int posicao = serie.indexOf(existente);
